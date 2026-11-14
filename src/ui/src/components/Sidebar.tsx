@@ -41,6 +41,7 @@ import {
   Public as PublicShareIcon,
   Rule as PlaybackIcon,
   AdminPanelSettings as AdminIcon,
+  AccountCircle as ProfileIcon,
 } from '@mui/icons-material';
 import { useTranslation } from 'react-i18next';
 import { clearJwt } from '../api';
@@ -54,6 +55,8 @@ interface SidebarProps {
   user: SidebarUser | null;
   isOpen: boolean;
   onToggle: () => void;
+  /** Bumped after an avatar mutation so the image URL bypasses the cache. */
+  avatarRevision?: number;
 }
 
 interface NavSection {
@@ -71,7 +74,8 @@ interface NavItem {
 
 const DRAWER_WIDTH = 240;
 
-export default function Sidebar({ user, isOpen, onToggle }: SidebarProps) {
+export default function Sidebar({ user, isOpen, onToggle, avatarRevision = 0 }: SidebarProps) {
+  const avatarSource = user?.thumbnailUrl || user?.imageUrl;
   const location = useLocation();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
@@ -239,7 +243,11 @@ export default function Sidebar({ user, isOpen, onToggle }: SidebarProps) {
             borderRadius: 1,
             bgcolor: 'primary.main',
           }}
-          src={user?.thumbnailUrl || user?.imageUrl}
+          src={
+            avatarSource
+              ? `${avatarSource}${avatarSource.includes('?') ? '&' : '?'}v=${avatarRevision}`
+              : undefined
+          }
         >
           {user?.username?.[0]?.toUpperCase() || 'U'}
         </Avatar>
@@ -268,6 +276,19 @@ export default function Sidebar({ user, isOpen, onToggle }: SidebarProps) {
       <Divider />
 
       <List sx={{ py: 0 }}>
+        <ListItem disablePadding>
+          <ListItemButton
+            component={Link}
+            to="/profile"
+            onClick={() => isMobile && onToggle()}
+            sx={{ borderRadius: 1, mx: 1 }}
+          >
+            <ListItemIcon sx={{ minWidth: 36 }}>
+              <ProfileIcon />
+            </ListItemIcon>
+            <ListItemText primary={t('nav.profile', 'Profile')} />
+          </ListItemButton>
+        </ListItem>
         <ListItem disablePadding>
           <ListItemButton
             component={Link}

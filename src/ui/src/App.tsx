@@ -12,6 +12,7 @@ import logo from './logo.svg';
 import './App.css';
 import Badge from '@mui/material/Badge';
 import UserSettingsPage from './pages/UserSettings';
+import ProfilePage from './pages/ProfilePage';
 import LoginPage from './pages/LoginPage';
 import { AUTH_CHANGED_EVENT, apiRequest, unwrapApiResponse } from './api';
 import BrowseAlbums from './pages/BrowseAlbums';
@@ -122,6 +123,7 @@ function AppContent({ settings, onSettingsChange }: AppContentProps) {
   const [searchParams] = useSearchParams();
   const searchInputRef = React.useRef<HTMLInputElement>(null);
   const [sidebarOpen, setSidebarOpen] = React.useState(true);
+  const [avatarRevision, setAvatarRevision] = React.useState(0);
 
   const [commandPaletteOpen, setCommandPaletteOpen] = React.useState(false);
   const [isPlaying, setIsPlaying] = React.useState(false);
@@ -258,6 +260,21 @@ function AppContent({ settings, onSettingsChange }: AppContentProps) {
     if (searchTimeout.current) clearTimeout(searchTimeout.current);
   }, []);
 
+  // The profile screen owns account mutations; it broadcasts the fresh
+  // `/user/me` payload so the shell/sidebar reflect a changed name, email, or
+  // avatar without a full reload. The revision busts the avatar URL cache.
+  React.useEffect(() => {
+    const applyUser = (event: Event) => {
+      const detail = (event as CustomEvent<User | undefined>).detail;
+      if (!detail) return;
+      writeUser(detail);
+      setUser(detail);
+      setAvatarRevision((version) => version + 1);
+    };
+    window.addEventListener('meloamp-user-updated', applyUser);
+    return () => window.removeEventListener('meloamp-user-updated', applyUser);
+  }, []);
+
   useApiEffect(async (signal) => {
     const storedUser = readUser() as User | null;
     const jwt = localStorage.getItem('jwt');
@@ -336,6 +353,7 @@ function AppContent({ settings, onSettingsChange }: AppContentProps) {
       <Box sx={{ display: 'flex' }}>
         <Sidebar
           user={user}
+          avatarRevision={avatarRevision}
           isOpen={sidebarOpen}
           onToggle={() => setSidebarOpen(!sidebarOpen)}
         />
@@ -422,6 +440,7 @@ function AppContent({ settings, onSettingsChange }: AppContentProps) {
               <Route path="/playlists" element={<Playlists />} />
               <Route path="/songs" element={<Songs />} />
               <Route path="/search" element={<SearchPage />} />
+              <Route path="/profile" element={<ProfilePage />} />
               <Route path="/settings" element={<UserSettingsPage settings={settings} onChange={onSettingsChange} />} />
               <Route path="/queue" element={<Queue />} />
               <Route path="/artists/:id" element={<ArtistDetailView />} />

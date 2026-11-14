@@ -212,4 +212,45 @@ export async function refreshSession() {
   return api.post('/auth/refresh');
 }
 
+/** Additive native self-service profile (ADR-0178); no role/state fields. */
+export interface UserProfile {
+  publicApiId: string;
+  username: string;
+  email: string;
+  description: string | null;
+  timeZoneId: string;
+  preferredLanguage: string | null;
+  preferredTheme: string | null;
+  isAdmin: boolean;
+  isEditor: boolean;
+  updatedAt: string;
+}
+
+export interface ProfilePatch {
+  username?: string;
+  email?: string;
+  description?: string | null;
+  timeZoneId?: string;
+  preferredLanguage?: string | null;
+  preferredTheme?: string | null;
+}
+
+export async function getProfile(signal?: AbortSignal): Promise<AxiosResponse<UserProfile>> {
+  return api.get<UserProfile>('/user/me/profile', { signal });
+}
+
+export async function updateProfile(patch: ProfilePatch): Promise<AxiosResponse<UserProfile>> {
+  return api.patch<UserProfile>('/user/me/profile', patch);
+}
+
+export async function uploadAvatar(file: File): Promise<AxiosResponse<{ message: string; updatedAt?: string }>> {
+  return api.post<{ message: string; updatedAt?: string }>('/user/me/avatar', file, {
+    headers: { 'Content-Type': file.type },
+  });
+}
+
+export async function deleteAvatar(): Promise<AxiosResponse<{ message: string }>> {
+  return api.delete<{ message: string }>('/user/me/avatar');
+}
+
 export default api;

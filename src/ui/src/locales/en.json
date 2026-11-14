@@ -754,5 +754,31 @@
   "recommendations": {
     "empty": "No recommendations available. Play more music to get personalized recommendations!",
     "playNow": "Play now"
+  },
+  "profile": {
+    "account": "Account details",
+    "avatar": "Avatar",
+    "avatarError": "Could not update your avatar.",
+    "avatarHint": "JPEG or PNG. The server resizes and stores it; removing it restores the generated avatar.",
+    "avatarRemoved": "Avatar removed.",
+    "avatarUpdated": "Avatar updated.",
+    "chooseAvatar": "Choose avatar image",
+    "description": "Description",
+    "email": "Email",
+    "loadError": "Could not load your profile.",
+    "preferredLanguage": "Preferred language",
+    "preferredLanguageHint": "Optional language identifier, for example en-US.",
+    "preferredTheme": "Preferred theme",
+    "preferredThemeHint": "Optional theme identifier for clients.",
+    "removeAvatar": "Remove avatar",
+    "save": "Save changes",
+    "saveError": "Could not save your profile.",
+    "saved": "Profile saved.",
+    "subtitle": "Manage the account details and avatar the server stores for you.",
+    "timeZone": "Time zone",
+    "timeZoneHint": "IANA time-zone identifier, for example UTC or Europe/London.",
+    "title": "Profile",
+    "username": "Username",
+    "usernameHint": "Username must be at least 3 characters."
   }
 }
