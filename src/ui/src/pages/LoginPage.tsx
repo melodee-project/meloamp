@@ -47,7 +47,6 @@ export default function LoginPage({ onLogin }: { onLogin: () => void }) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [serverCheck, setServerCheck] = useState<{ checked: boolean; supported: boolean; error?: string }>({ checked: false, supported: true });
-  const [debugInfo, setDebugInfo] = useState<any>(null);
   const { t } = useTranslation();
 
   useEffect(() => {
@@ -67,14 +66,12 @@ export default function LoginPage({ onLogin }: { onLogin: () => void }) {
     e.preventDefault();
     setLoading(true);
     setError('');
-    setDebugInfo(null);
     try {
       const apiUrl = normalizeServerUrl(serverUrl);
       // Check server version before login
       const versionCheck = await checkServerVersion(apiUrl);
       if (!versionCheck.supported) {
         setError(versionCheck.error || 'Server version not supported');
-        setDebugInfo({ versionCheck });
         setLoading(false);
         return;
       }
@@ -85,18 +82,16 @@ export default function LoginPage({ onLogin }: { onLogin: () => void }) {
       if (!loginData) throw new Error('Invalid response from authentication');
       const token = loginData.token;
       if (!token) throw new Error('Invalid response from authentication');
-      setJwt(token);
+      setJwt(token, loginData.refreshToken);
       writeUser(loginData.user);
       if (loginData.serverVersion !== undefined && loginData.serverVersion !== null) {
         localStorage.setItem('apiVersion', loginData.serverVersion.toString());
       } else {
         localStorage.removeItem('apiVersion');
       }
-      setDebugInfo({ loginData, res });
       onLogin();
     } catch (err) {
       setError(getErrorMessage(err, 'Login failed'));
-      setDebugInfo({ error: err, errorData: (err as { response?: { data?: unknown } })?.response?.data });
     } finally {
       setLoading(false);
     }
@@ -143,11 +138,6 @@ export default function LoginPage({ onLogin }: { onLogin: () => void }) {
           required
         />
         {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
-        {debugInfo && (
-          <Box sx={{ mt: 2, p: 1, bgcolor: '#f5f5f5', fontSize: 12, borderRadius: 1, overflow: 'auto', maxHeight: 200 }}>
-            <pre>{JSON.stringify(debugInfo, null, 2)}</pre>
-          </Box>
-        )}
         <Button type="submit" variant="contained" color="primary" fullWidth sx={{ mt: 2 }} disabled={loading}>
           {loading ? (t('login.loggingIn') || 'Logging in...') : (t('login.login') || 'Login')}
         </Button>

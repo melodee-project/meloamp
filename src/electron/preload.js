@@ -14,26 +14,12 @@ const INBOUND_CHANNELS = Object.freeze([
 
 const isAllowedChannel = (channel) => INBOUND_CHANNELS.includes(channel);
 
-// Map<channel, Map<rendererCallback, ipcWrapper>> so `removeListener` can
-// remove exactly the wrapper that was registered.
-const listenerRegistry = new Map();
-
 function onChannel(channel, callback) {
   if (!isAllowedChannel(channel) || typeof callback !== 'function') return;
-
   const wrapper = (_event, ...args) => callback(...args);
-  if (!listenerRegistry.has(channel)) listenerRegistry.set(channel, new Map());
-  listenerRegistry.get(channel).set(callback, wrapper);
   ipcRenderer.on(channel, wrapper);
-}
-
-function removeChannelListener(channel, callback) {
-  if (!isAllowedChannel(channel)) return;
-  const channelRegistry = listenerRegistry.get(channel);
-  const wrapper = channelRegistry?.get(callback);
-  if (!wrapper) return;
-  ipcRenderer.removeListener(channel, wrapper);
-  channelRegistry.delete(callback);
+  // Keep the exact registered function on this side of the context bridge.
+  return () => { ipcRenderer.removeListener(channel, wrapper); };
 }
 
 contextBridge.exposeInMainWorld('meloampAPI', {
@@ -50,7 +36,6 @@ contextBridge.exposeInMainWorld('electron', {
   versions: process.versions,
   ipcRenderer: {
     on: onChannel,
-    removeListener: removeChannelListener,
     allowedChannels: [...INBOUND_CHANNELS],
   },
 });

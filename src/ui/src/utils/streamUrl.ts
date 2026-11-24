@@ -6,7 +6,7 @@
  * persisted queue**: the queue stores the raw stream URL, and the JWT is
  * injected only when playback starts. That way:
  *   - queue state in localStorage never contains credentials;
- *   - a token refreshed by the 401 interceptor is picked up immediately.
+ *   - the next track uses the token renewed by the API client.
  */
 
 const JWT_PARAM = 'jwt';

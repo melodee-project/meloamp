@@ -67,6 +67,23 @@ describe('usePlaybackBridge', () => {
     expect(rawIpc.eventNames()).toEqual([]);
   });
 
+  test('keeps one native listener per channel across player renders and removes both on unmount', () => {
+    const { on: subscribe } = window.electron.ipcRenderer;
+    // Electron proxies functions across isolated worlds. Each crossing may produce a fresh wrapper.
+    window.electron.ipcRenderer.on = (channel, callback) => subscribe(channel, (...args) => callback(...args));
+    const onNext = vi.fn();
+    const view = renderHook(() => usePlaybackBridge({
+      audioRef, onNext, onTogglePlay: vi.fn(), onPrevious: vi.fn(), onStop: vi.fn(), onSeekTo: vi.fn(), onSeekBy: vi.fn(),
+    }));
+    for (let i = 0; i < 15; i++) view.rerender();
+    expect(rawIpc.listenerCount('meloamp-mpris-control')).toBe(1);
+    expect(rawIpc.listenerCount('meloamp-media-key')).toBe(1);
+    act(() => emit('meloamp-media-key', 'next'));
+    expect(onNext).toHaveBeenCalledTimes(1);
+    view.unmount();
+    expect(rawIpc.eventNames()).toEqual([]);
+  });
+
   test('treats MPRIS seek/position payloads as seconds (no double conversion)', () => {
     const { onSeekBy, onSeekTo } = setup();
 

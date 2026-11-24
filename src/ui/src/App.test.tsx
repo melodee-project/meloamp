@@ -8,7 +8,7 @@ import { setupApiMock, cleanupApiMock, getMockApi } from './test/apiMock';
 import { setupAuthenticatedUser, clearAuthentication, createMockUser } from './test/testUtils';
 import App from './App';
 import { updateUserSettings } from './settings';
-import { clearJwt, setJwt } from './api';
+import api, { clearJwt, setJwt } from './api';
 
 // Setup and teardown for each test
 beforeEach(() => {
@@ -67,12 +67,36 @@ describe('App Authentication', () => {
     // Mock 401 response
     const mock = getMockApi();
     mock.onGet('/user/me').reply(401, { message: 'Unauthorized' });
+    mock.onPost('/auth/refresh').reply(401);
     
     render(<App />);
     
     expect(await screen.findByRole('button', { name: /^login$/i })).toBeInTheDocument();
     expect(localStorage.getItem('jwt')).toBeNull();
     expect(screen.queryByRole('banner')).not.toBeInTheDocument();
+  });
+
+  test('a fresh sign-in can scrobble after the original access token expires', async () => {
+    const mock = getMockApi();
+    mock.onPost('/auth/authenticate').reply(200, { user: createMockUser(), token: 'access-1', refreshToken: 'grant-1' });
+    mock.onPost('/scrobble').reply(config => [config.headers?.Authorization === 'Bearer access-2' ? 200 : 401]);
+    mock.onPost('/auth/refresh-token', { refreshToken: 'grant-1' }).reply(200, { token: 'access-2', refreshToken: 'grant-2' });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true, json: async () => ({ majorVersion: 2, minorVersion: 2 }),
+    }));
+    try {
+      render(<App />);
+      fireEvent.change(screen.getByLabelText(/server url/i), { target: { value: 'https://music.example' } });
+      fireEvent.change(screen.getByLabelText(/email/i), { target: { value: 'listener@example.test' } });
+      fireEvent.change(screen.getByLabelText(/password/i), { target: { value: 'fixture' } });
+      fireEvent.click(screen.getByRole('button', { name: /^login$/i }));
+      expect(await screen.findByRole('banner')).toBeInTheDocument();
+      await act(async () => { await api.post('/scrobble', { songId: 'fixture', scrobbleType: 'PLAYED' }); });
+      expect(localStorage.getItem('jwt')).toBe('access-2');
+      expect(screen.queryByRole('button', { name: /^login$/i })).not.toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   test('returns to login on session expiration at a nested route without reloading', async () => {
@@ -87,12 +111,12 @@ describe('App Authentication', () => {
 
   test('keeps the app authenticated when an expired JWT is refreshed', async () => {
     setupAuthenticatedUser();
-    setJwt('expired');
+    setJwt('expired', 'login-grant');
     const mock = getMockApi();
     mock.onGet('/user/me').reply(config => config.headers?.Authorization === 'Bearer refreshed'
       ? [200, createMockUser()]
       : [401]);
-    mock.onPost('/auth/refresh').reply(200, { token: 'refreshed' });
+    mock.onPost('/auth/refresh-token', { refreshToken: 'login-grant' }).reply(200, { token: 'refreshed', refreshToken: 'next-grant' });
     render(<App />);
     await waitFor(() => expect(localStorage.getItem('jwt')).toBe('refreshed'));
     expect(screen.getByRole('banner')).toBeInTheDocument();

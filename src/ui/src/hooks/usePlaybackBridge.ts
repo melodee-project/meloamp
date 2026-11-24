@@ -100,11 +100,11 @@ export function usePlaybackBridge({
     };
     const mediaKeyHandler = (command: string) => handleMediaKeyCommand(command);
 
-    ipc.on('meloamp-mpris-control', mprisHandler);
-    ipc.on('meloamp-media-key', mediaKeyHandler);
+    const removeMpris = ipc.on('meloamp-mpris-control', mprisHandler);
+    const removeMediaKey = ipc.on('meloamp-media-key', mediaKeyHandler);
     return () => {
-      ipc.removeListener('meloamp-mpris-control', mprisHandler);
-      ipc.removeListener('meloamp-media-key', mediaKeyHandler);
+      removeMpris?.();
+      removeMediaKey?.();
     };
   }, [audioRef, onNext, onPrevious, onSeekBy, onSeekTo, onStop, onTogglePlay]);
 }

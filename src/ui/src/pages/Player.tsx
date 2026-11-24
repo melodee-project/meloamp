@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Box,
@@ -89,10 +89,9 @@ export default function Player({ sidebarOpen = true }: PlayerProps) {
   const currentAlbum = currentSong && typeof currentSong.album === 'object' ? currentSong.album : null;
   const currentArtist = currentSong && typeof currentSong.artist === 'object' ? currentSong.artist : null;
 
-  // Tokens are injected at playback time; the queue only stores raw URLs.
-  // Deliberately not memoised: a refreshed JWT must produce a new src so the
-  // playback effect retries the stream with fresh credentials.
-  const src = withStreamAuth(currentSong?.url);
+  // Changing an active audio source restarts it. Pick up renewed credentials at the next track.
+  const streamUrl = currentSong?.url;
+  const src = useMemo(() => withStreamAuth(streamUrl), [streamUrl]);
 
   const { eqGains, setEqGains } = useEqualizer({ audioRef, src });
   useScrobble({ audioRef, progressRef });

@@ -134,6 +134,7 @@ export interface SearchRequest {
 };
 
 export interface LoginResponse {
+  refreshToken?: string;
   user: User;
   serverVersion: number;
   token: string;

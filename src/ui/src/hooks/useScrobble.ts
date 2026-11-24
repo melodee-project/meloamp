@@ -1,6 +1,7 @@
 import { MutableRefObject, useEffect, useRef } from 'react';
 import { useQueueStore } from '../queueStore';
 import api from '../api';
+import { getErrorMessage } from '../utils/errors';
 import { ScrobbleRequest, ScrobbleType } from '../apiModels';
 import { debugLog, debugError, isDebugEnabled } from '../debug';
 
@@ -52,7 +53,7 @@ export function useScrobble({ audioRef, progressRef }: ScrobbleDeps) {
         debugLog('Player', 'Sending NOW_PLAYING scrobble:', nowPlayingScrobble);
         api.post('/scrobble', nowPlayingScrobble)
           .then(() => debugLog('Player', 'NOW_PLAYING scrobble sent successfully'))
-          .catch((error) => debugError('Player', 'Failed to send NOW_PLAYING scrobble:', error));
+          .catch((error) => debugError('Player', 'Failed to send NOW_PLAYING scrobble:', getErrorMessage(error)));
       }
 
       const playedThreshold = currentDuration * PLAYED_THRESHOLD_RATIO;
@@ -62,7 +63,7 @@ export function useScrobble({ audioRef, progressRef }: ScrobbleDeps) {
         debugLog('Player', `Sending PLAYED scrobble (progress: ${currentProgress.toFixed(2)}s > threshold: ${playedThreshold.toFixed(2)}s)`);
         api.post('/scrobble', playedScrobble)
           .then(() => debugLog('Player', 'PLAYED scrobble sent successfully'))
-          .catch((error) => debugError('Player', 'Failed to send PLAYED scrobble:', error));
+          .catch((error) => debugError('Player', 'Failed to send PLAYED scrobble:', getErrorMessage(error)));
       }
     }, SCROBBLE_INTERVAL_MS);
 

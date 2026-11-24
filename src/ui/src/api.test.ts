@@ -98,8 +98,9 @@ describe('apiRequest', () => {
     expect(result.data).toEqual({ ok: true });
   });
 
-  test('handles 401 error by clearing JWT', async () => {
+  test('signs out an expired legacy session when its renewal is rejected', async () => {
     setJwt('expired');
+    mockApi.onPost('/auth/refresh').reply(401);
     mockApi.onGet('/user/me').reply(401, { message: 'Unauthorized' });
     await expect(apiRequest('/user/me')).rejects.toThrow();
     expect(getJwt()).toBeNull();
@@ -121,6 +122,71 @@ describe('apiRequest', () => {
     expect(res.data).toEqual({ id: 'u1' });
     expect(authedRequests).toBe(1);
     expect(getJwt()).toBe('new-token');
+  });
+
+  test('concurrent expired scrobbles share one rotation and the next renewal uses its replacement', async () => {
+    setJwt('expired', 'grant-1');
+    let active = 'access-2';
+    const bodies: unknown[] = [];
+    mockApi.onPost('/auth/refresh-token').reply(config => {
+      bodies.push(JSON.parse(config.data));
+      return [200, { token: active, refreshToken: `grant-${bodies.length + 1}` }];
+    });
+    mockApi.onPost('/scrobble').reply(config => [config.headers?.Authorization === `Bearer ${active}` ? 200 : 401]);
+    const scrobble = () => api.post('/scrobble', { songId: 'fixture', scrobbleType: 'PLAYED' });
+    await Promise.all([scrobble(), scrobble()]);
+    active = 'access-3';
+    await scrobble();
+    expect(bodies).toEqual([{ refreshToken: 'grant-1' }, { refreshToken: 'grant-2' }]);
+    expect(getJwt()).toBe(active);
+    expect(JSON.stringify(localStorage)).not.toContain('grant-');
+    clearJwt();
+    expect(JSON.stringify(sessionStorage)).not.toContain('grant-');
+  });
+
+  test('a temporary refresh failure preserves the grant for the next request', async () => {
+    setJwt('expired', 'current-grant');
+    mockApi.onGet('/user/me').reply(config => [config.headers?.Authorization === 'Bearer renewed' ? 200 : 401]);
+    mockApi.onPost('/auth/refresh-token').replyOnce(503);
+    await expect(api.get('/user/me')).rejects.toThrow();
+    expect(getJwt()).toBe('expired');
+    mockApi.onPost('/auth/refresh-token').reply(200, { token: 'renewed', refreshToken: 'next-grant' });
+    await api.get('/user/me');
+    expect(getJwt()).toBe('renewed');
+  });
+
+  test('a rejected rotating grant signs out exactly once', async () => {
+    setJwt('expired', 'revoked');
+    mockApi.onGet('/user/me').reply(401);
+    mockApi.onPost('/auth/refresh-token').reply(401);
+    await expect(api.get('/user/me')).rejects.toThrow();
+    expect(getJwt()).toBeNull();
+    expect(mockApi.history.post.map(request => request.url)).toEqual(['/auth/refresh-token']);
+  });
+
+  test('does not replay a scrobble under a login changed by another window', async () => {
+    setJwt('first-listener', 'first-grant');
+    mockApi.onPost('/scrobble').reply(() => {
+      localStorage.setItem('jwt', 'different-listener');
+      return [401];
+    });
+    await expect(api.post('/scrobble', { songId: 'fixture' })).rejects.toThrow();
+    expect(mockApi.history.post.map(request => request.url)).toEqual(['/scrobble']);
+    expect(getJwt()).toBe('different-listener');
+  });
+
+  test.each([200, 401])('a late refresh response (%i) cannot change a replacement login', async status => {
+    setJwt('old-access', 'old-grant');
+    let finish!: (reply: [number, object]) => void;
+    mockApi.onPost('/auth/refresh-token').reply(() => new Promise(resolve => { finish = resolve; }));
+    const refresh = refreshSession();
+    await vi.waitFor(() => expect(finish).toBeDefined());
+    clearJwt();
+    setJwt('other-login', 'other-grant');
+    finish([status, { token: 'stale', refreshToken: 'stale-grant' }]);
+    await Promise.allSettled([refresh]);
+    expect(getJwt()).toBe('other-login');
+    expect(JSON.stringify(sessionStorage)).not.toContain('stale');
   });
 
   test('clears JWT when refresh also fails on 401', async () => {
@@ -180,7 +246,7 @@ describe('auth helper functions', () => {
   });
 
   test('refreshSession calls correct endpoint', async () => {
-    mockApi.onPost('/auth/refresh').reply(200, {});
+    mockApi.onPost('/auth/refresh').reply(200, { token: 'renewed' });
     await refreshSession();
     expect(mockApi.history.post.length).toBe(1);
   });

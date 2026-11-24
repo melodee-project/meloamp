@@ -3,7 +3,7 @@
 //
 // Note: the stream URL is stored *without* credentials. `Player` injects the
 // current JWT at playback time (`utils/streamUrl.ts`) so that persisted queue
-// state never contains tokens and refreshed tokens take effect immediately.
+// state never contains tokens and the next track uses the current token.
 import { Song as ApiSong, Artist, Album } from '../apiModels';
 import { Song } from '../queueStore';
 import { stripStreamAuth } from '../utils/streamUrl';

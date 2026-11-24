@@ -36,8 +36,7 @@ export interface ElectronAPI {
   versions: NodeJS.ProcessVersions;
   ipcRenderer: {
     // IPC payloads are untyped at the process boundary; every consumer narrows them.
-    on: (channel: string, callback: (...args: any[]) => void) => void;
-    removeListener: (channel: string, callback: (...args: any[]) => void) => void;
+    on: (channel: string, callback: (...args: any[]) => void) => (() => void) | undefined;
   };
 }
 

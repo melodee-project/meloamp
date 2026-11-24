@@ -1,13 +1,17 @@
 import axios, { AxiosRequestConfig, AxiosResponse, InternalAxiosRequestConfig } from 'axios';
 import { LoginRequest, LoginResponse, Meta } from './apiModels';
-import { clearUser } from './storage';
+import { clearUser, readJsonFromStorage } from './storage';
 import { getErrorStatus } from './utils/errors';
 import { normalizeServerUrl } from './utils/serverUrl';
 
 const envApiUrl = import.meta.env.VITE_API_URL ?? import.meta.env.REACT_APP_API_URL;
 let API_BASE = normalizeServerUrl(localStorage.getItem('serverUrl') || envApiUrl || 'http://localhost:4000/api/v1');
 
-let jwt: string | null = localStorage.getItem('jwt');
+const REFRESH_GRANT = 'meloamp.refreshGrant';
+let sessionGeneration = 0;
+let lastRotation: { previous: string | null; current: string } | null = null;
+type RefreshResponse = AxiosResponse<Pick<LoginResponse, 'token' | 'refreshToken'>>;
+let refreshInFlight: Promise<RefreshResponse> | null = null;
 export const AUTH_CHANGED_EVENT = 'meloamp:auth-changed';
 
 function notifyAuthChanged() {
@@ -33,35 +37,50 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 /** Maximum envelope depth we unwrap (guards against pathological responses). */
 const MAX_ENVELOPE_DEPTH = 3;
 
-export function setJwt(token: string) {
-  jwt = token;
+function storeTokens(token: string, refreshToken?: string) {
+  // Bind a rotating grant to the issuing server and the login in this window.
+  if (refreshToken) {
+    sessionStorage.setItem(REFRESH_GRANT, JSON.stringify({ server: API_BASE, access: token, refreshToken }));
+  } else {
+    sessionStorage.removeItem(REFRESH_GRANT);
+  }
   localStorage.setItem('jwt', token);
   notifyAuthChanged();
 }
 
+export function setJwt(token: string, refreshToken?: string) {
+  sessionGeneration++;
+  lastRotation = null;
+  refreshInFlight = null;
+  storeTokens(token, refreshToken);
+}
+
 export function clearJwt() {
-  jwt = null;
+  sessionGeneration++;
+  lastRotation = null;
+  refreshInFlight = null;
+  sessionStorage.removeItem(REFRESH_GRANT);
   localStorage.removeItem('jwt');
   clearUser();
   notifyAuthChanged();
 }
 
 export function getJwt(): string | null {
-  return jwt;
+  return localStorage.getItem('jwt');
 }
 
 const api = axios.create({
   baseURL: API_BASE,
 });
 
-api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
-  if (jwt) {
-    config.headers.Authorization = `Bearer ${jwt}`;
-  }
-  return config;
-});
+type SessionRequest = InternalAxiosRequestConfig & { sessionGeneration?: number; retried?: boolean };
 
-let refreshInFlight: Promise<string | null> | null = null;
+api.interceptors.request.use((config: SessionRequest) => {
+  const jwt = getJwt();
+  if (jwt) config.headers.Authorization = `Bearer ${jwt}`;
+  config.sessionGeneration = sessionGeneration;
+  return config;
+}, undefined, { synchronous: true });
 
 const isAuthEndpoint = (url?: string): boolean => {
   if (!url) return false;
@@ -74,49 +93,61 @@ const isAuthEndpoint = (url?: string): boolean => {
   );
 };
 
-const performRefresh = async (): Promise<string | null> => {
+export function refreshSession(): Promise<RefreshResponse> {
   if (refreshInFlight) return refreshInFlight;
-  refreshInFlight = (async () => {
-    try {
-      const res = await api.post<{ token?: string }>('/auth/refresh');
-      const newToken = res.data?.token;
-      if (newToken) {
-        setJwt(newToken);
-        return newToken;
-      }
-      return null;
-    } catch {
-      return null;
-    } finally {
-      refreshInFlight = null;
+  const generation = sessionGeneration;
+  const access = getJwt();
+  const grant = readJsonFromStorage(sessionStorage, REFRESH_GRANT);
+  const refreshToken = isRecord(grant) && grant.server === API_BASE && grant.access === access
+    && typeof grant.refreshToken === 'string' ? grant.refreshToken : undefined;
+  const request = refreshToken
+    ? api.post('/auth/refresh-token', { refreshToken })
+    : api.post('/auth/refresh');
+
+  refreshInFlight = request.then(response => {
+    const tokens = unwrapApiResponse<Pick<LoginResponse, 'token' | 'refreshToken'>>(response.data);
+    if (!tokens?.token || (refreshToken && !tokens.refreshToken)) throw new Error('Invalid session refresh response');
+    if (generation === sessionGeneration && access === getJwt()) {
+      lastRotation = { previous: access, current: tokens.token };
+      storeTokens(tokens.token, tokens.refreshToken);
     }
-  })();
+    return response;
+  }).catch((error: unknown) => {
+    const status = getErrorStatus(error);
+    if (generation === sessionGeneration && access === getJwt() && (status === 401 || status === 403)) clearJwt();
+    throw error;
+  }).finally(() => {
+    if (generation === sessionGeneration) refreshInFlight = null;
+  });
   return refreshInFlight;
-};
+}
 
 api.interceptors.response.use(
   (response: AxiosResponse) => response,
   async (error: unknown) => {
-    const status = getErrorStatus(error);
-    const originalRequest = (error as { config?: InternalAxiosRequestConfig & { _retry?: boolean } })?.config;
+    const request = (error as { config?: SessionRequest })?.config;
+    if (getErrorStatus(error) !== 401 || !request || request.retried || isAuthEndpoint(request.url)
+        || request.sessionGeneration !== sessionGeneration || !getJwt()) throw error;
 
-    if (status === 401 && originalRequest && !originalRequest._retry && !isAuthEndpoint(originalRequest.url)) {
-      const newToken = await performRefresh();
-      if (newToken) {
-        originalRequest._retry = true;
-        originalRequest.headers.set('Authorization', `Bearer ${newToken}`);
-        return api.request(originalRequest);
+    // A late 401 from an old access token can use the renewal another request already completed.
+    if (request.headers.Authorization === `Bearer ${getJwt()}`) {
+      // The refresh request contains a credential in its body. Expose only the original error to callers.
+      try {
+        await refreshSession();
+      } catch {
+        throw error;
       }
     }
-
-    if (status === 401) {
-      clearJwt();
-    }
-    return Promise.reject(error);
+    // A different window may have signed in to another account while this request was pending.
+    if (!lastRotation || request.sessionGeneration !== sessionGeneration || lastRotation.current !== getJwt()
+        || request.headers.Authorization !== `Bearer ${lastRotation.previous}`) throw error;
+    request.retried = true;
+    return api.request(request);
   }
 );
 
 export function setApiBaseUrl(url: string) {
+  if (API_BASE !== url) clearJwt();
   API_BASE = url;
   api.defaults.baseURL = url;
 }
@@ -206,10 +237,6 @@ export async function logoutAllDevices() {
 
 export async function revokeSession() {
   return api.post('/auth/revoke', { reason: 'user_request' });
-}
-
-export async function refreshSession() {
-  return api.post('/auth/refresh');
 }
 
 /** Additive native self-service profile (ADR-0178); no role/state fields. */

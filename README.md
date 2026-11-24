@@ -375,7 +375,7 @@ GitHub Actions is defined in `.github/workflows/build.yml` and does:
 
 - Theme, equalizer, and playback settings are managed in app UI and persisted in local storage through the single merge-based writer in `src/ui/src/settings.ts`.
 - Supported locales are configured under `src/ui/src/locales/`. `en.json` is complete and enforced by prechecks; other locales fall back to English until translated.
-- **Authentication:** the JWT lives in `localStorage` (browser-compatible) and is sent as a Bearer header; stream URLs receive it at playback time only. Never persist or log stream URLs with credentials. The packaged app adds a strict CSP, `no-referrer`, and a loopback-only server to reduce the XSS surface.
+- **Authentication:** the JWT lives in `localStorage` (browser-compatible) and is sent as a Bearer header; stream URLs receive it at playback time only. When the server issues a refresh token at sign-in, MeloAmp keeps it in window-scoped session storage and rotates it when the access token expires. Playback continues during renewal. Closing the window ends access to that refresh token. A previously expired login needs one fresh sign-in. Never persist or log stream URLs with credentials. The packaged app adds a strict CSP, `no-referrer`, and a loopback-only server to reduce the XSS surface.
 - Use `localStorage` values with care when switching environments.
 
 ## Troubleshooting

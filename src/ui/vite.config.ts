@@ -49,7 +49,7 @@ export default defineConfig({
         statements: 48,
         functions: 38,
         branches: 40,
-        'src/api.ts': { lines: 95, statements: 90, functions: 95, branches: 85 },
+        'src/api.ts': { lines: 100, statements: 95, functions: 100, branches: 90 },
         'src/queueStore.ts': { lines: 95, statements: 95, functions: 95, branches: 80 },
         'src/settings.ts': { lines: 90, statements: 80, functions: 80, branches: 45 },
         'src/storage.ts': { lines: 80, statements: 80, functions: 80, branches: 80 },
