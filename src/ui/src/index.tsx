@@ -6,6 +6,7 @@ import { ThemeProvider, CssBaseline } from '@mui/material';
 import { readUserSettings } from './settings';
 import { getHighContrastTheme, resolveThemedTheme } from './themes/registry';
 import i18n from './i18n';
+import { initMelodee } from './melodee';
 
 /**
  * Render a themed shell immediately using the persisted settings so the first
@@ -24,6 +25,10 @@ function bootstrapTheme() {
   const base = resolveThemedTheme(settings.theme, settings.mode);
   return settings.highContrast ? getHighContrastTheme(base) : base;
 }
+
+// Keep the loopback relay pointed at the configured server and holding the
+// current device bearer before anything tries to load catalog data.
+initMelodee();
 
 const root = ReactDOM.createRoot(
   document.getElementById('root') as HTMLElement,

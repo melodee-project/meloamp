@@ -187,8 +187,17 @@ export const mockLocalStorage = () => {
   };
 };
 
+/**
+ * Put the app in a signed-in state the way the device flow does: a configured
+ * server plus an unexpired bearer credential. `melodee/relay.ts` constants and
+ * `melodee/session.ts` storage keys are the single source for these names —
+ * keeping them in sync here is deliberate so tests cannot pass against a key
+ * the app never reads.
+ */
 export const setupAuthenticatedUser = (user = createMockUser()) => {
-  localStorage.setItem('jwt', 'test-jwt-token');
+  localStorage.setItem('melodee.serverUrl', 'https://melodee.example.test');
+  localStorage.setItem('melodee.deviceToken', 'test-device-token');
+  localStorage.setItem('melodee.tokenExpiresAtMillis', String(Date.now() + 3_600_000));
   localStorage.setItem('user', JSON.stringify(user));
   localStorage.setItem('userSettings', JSON.stringify({
     theme: 'classic',
@@ -201,7 +210,8 @@ export const setupAuthenticatedUser = (user = createMockUser()) => {
 };
 
 export const clearAuthentication = () => {
-  localStorage.removeItem('jwt');
+  localStorage.removeItem('melodee.deviceToken');
+  localStorage.removeItem('melodee.tokenExpiresAtMillis');
   localStorage.removeItem('user');
   sessionStorage.removeItem('user');
 };

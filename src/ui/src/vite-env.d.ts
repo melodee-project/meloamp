@@ -1,10 +1,11 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
-  /** Preferred API base URL override for Vite builds. */
-  readonly VITE_API_URL?: string;
-  /** Backwards-compatible override kept from the CRA era. */
-  readonly REACT_APP_API_URL?: string;
+  /**
+   * Melodee server the app points the loopback relay at on first launch. The
+   * user can change it in the app; it is never the address the renderer calls.
+   */
+  readonly VITE_MELODEE_SERVER_URL?: string;
 }
 
 interface ImportMeta {

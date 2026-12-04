@@ -12,9 +12,10 @@ import logo from './logo.svg';
 import './App.css';
 import Badge from '@mui/material/Badge';
 import UserSettingsPage from './pages/UserSettings';
-import ProfilePage from './pages/ProfilePage';
-import LoginPage from './pages/LoginPage';
-import { AUTH_CHANGED_EVENT, apiRequest, unwrapApiResponse } from './api';
+import MelodeeGate from './components/MelodeeGate';
+import MelodeeSetupPage from './pages/MelodeeSetupPage';
+import { melodeeApi } from './melodee/api';
+import { isAuthenticated, onSessionChanged } from './melodee/session';
 import BrowseAlbums from './pages/BrowseAlbums';
 import PlaylistManager from './pages/PlaylistManager';
 import BrowseArtists from './pages/BrowseArtists';
@@ -52,11 +53,10 @@ import Sidebar from './components/Sidebar';
 import { User } from './apiModels';
 import ErrorBoundary from './components/ErrorBoundary';
 import { UserSettings } from './types/settings';
-import { readUser, writeUser } from './storage';
+import { writeUser } from './storage';
 import { readUserSettings, subscribeToUserSettings, updateUserSettings } from './settings';
 import { getHighContrastTheme, resolveThemedTheme } from './themes/registry';
 import { appBarSx } from './themes/chrome';
-import { getErrorStatus } from './utils/errors';
 import i18n from './i18n';
 
 function Albums() { return <BrowseAlbums />; }
@@ -115,8 +115,11 @@ interface AppContentProps {
 function AppContent({ settings, onSettingsChange }: AppContentProps) {
   const navigate = useNavigate();
   const location = useLocation();
-  const [isAuthenticated, setIsAuthenticated] = React.useState(() => !!localStorage.getItem('jwt'));
-  const [user, setUser] = React.useState<User | null>(() => (readUser() as User | null) ?? null);
+  // "Authenticated" means MeloAmp holds an unexpired Melodee device credential.
+  // There is no local account and no password: the credential comes from the
+  // Device Authorization Grant handled by <MelodeeGate>.
+  const [sessionActive, setSessionActive] = React.useState(isAuthenticated);
+  const [user, setUser] = React.useState<{ username: string; email: string; isAdmin: boolean } | null>(null);
   const [searchValue, setSearchValue] = React.useState('');
   const [searchLoading, setSearchLoading] = React.useState(false);
   const searchTimeout = React.useRef<NodeJS.Timeout | null>(null);
@@ -229,7 +232,7 @@ function AppContent({ settings, onSettingsChange }: AppContentProps) {
     },
   ], [t, handleOpenSearch, handleTogglePlay, handleNextTrack, handlePrevTrack, handleOpenQueue, navigate, commandPaletteOpen]);
 
-  useKeyboardShortcuts(shortcuts, { enabled: isAuthenticated });
+  useKeyboardShortcuts(shortcuts, { enabled: sessionActive });
 
   React.useEffect(() => {
     if (location.pathname === '/search') {
@@ -242,19 +245,7 @@ function AppContent({ settings, onSettingsChange }: AppContentProps) {
     document.documentElement.style.setProperty('--meloamp-font-scale', String(settings.fontScale || 1));
   }, [settings.fontScale]);
 
-  React.useEffect(() => {
-    const checkAuth = () => {
-      const authenticated = !!localStorage.getItem('jwt');
-      setIsAuthenticated(authenticated);
-      if (!authenticated) setUser(null);
-    };
-    window.addEventListener('storage', checkAuth);
-    window.addEventListener(AUTH_CHANGED_EVENT, checkAuth);
-    return () => {
-      window.removeEventListener('storage', checkAuth);
-      window.removeEventListener(AUTH_CHANGED_EVENT, checkAuth);
-    };
-  }, []);
+  React.useEffect(() => onSessionChanged(() => setSessionActive(isAuthenticated())), []);
 
   React.useEffect(() => () => {
     if (searchTimeout.current) clearTimeout(searchTimeout.current);
@@ -275,51 +266,35 @@ function AppContent({ settings, onSettingsChange }: AppContentProps) {
     return () => window.removeEventListener('meloamp-user-updated', applyUser);
   }, []);
 
+  // The sidebar shows who is signed in. Melodee answers `GET /auth/principal`
+  // with the account behind the bearer credential; administration and profile
+  // editing live in the Melodee web UI, not in MeloAmp.
   useApiEffect(async (signal) => {
-    const storedUser = readUser() as User | null;
-    const jwt = localStorage.getItem('jwt');
-
-    if (!jwt) {
-      setUser(storedUser);
+    if (!isAuthenticated()) {
+      setUser(null);
       return;
     }
-
     try {
-      const response = await apiRequest<User>('/user/me', { signal });
+      const principal = await melodeeApi.principal(signal);
       if (signal.aborted) return;
-      const userFromApi = unwrapApiResponse<User>(response.data);
-      if (userFromApi) {
-        writeUser(userFromApi);
-        setUser(userFromApi);
-        return;
-      }
+      // Melodee administration and profile editing live in the Melodee web UI;
+      // MeloAmp only needs the display name for the sidebar.
+      setUser({ username: principal.displayName, email: '', isAdmin: false });
     } catch (error) {
       if (signal.aborted) return;
-      if (getErrorStatus(error) === 401) {
-        setUser(null);
-        return;
-      }
-      if (storedUser) {
-        setUser(storedUser);
-        return;
-      }
-      console.error('Failed to fetch user profile', error);
+      console.error('Could not read the Melodee principal', error);
+      setUser(null);
     }
-
-    setUser(storedUser);
-  }, [isAuthenticated]);
+  }, [sessionActive]);
 
   const isPublicShareRoute = location.pathname.startsWith('/shares/public/');
 
-  if (!isAuthenticated && !isPublicShareRoute) {
+  // A shared link is playable without an account, so it stays outside the gate.
+  if (isPublicShareRoute) {
     return (
-      <LoginPage
-        onLogin={() => {
-          setIsAuthenticated(true);
-          const persisted = readUser() as User | null;
-          if (persisted) setUser(persisted);
-        }}
-      />
+      <Routes>
+        <Route path="/shares/public/:shareUniqueId" element={<PublicSharePage />} />
+      </Routes>
     );
   }
 
@@ -349,7 +324,7 @@ function AppContent({ settings, onSettingsChange }: AppContentProps) {
   };
 
   return (
-    <>
+    <MelodeeGate>
       <Box sx={{ display: 'flex' }}>
         <Sidebar
           user={user}
@@ -440,7 +415,6 @@ function AppContent({ settings, onSettingsChange }: AppContentProps) {
               <Route path="/playlists" element={<Playlists />} />
               <Route path="/songs" element={<Songs />} />
               <Route path="/search" element={<SearchPage />} />
-              <Route path="/profile" element={<ProfilePage />} />
               <Route path="/settings" element={<UserSettingsPage settings={settings} onChange={onSettingsChange} />} />
               <Route path="/queue" element={<Queue />} />
               <Route path="/artists/:id" element={<ArtistDetailView />} />
@@ -464,7 +438,7 @@ function AppContent({ settings, onSettingsChange }: AppContentProps) {
               <Route path="/equalizer" element={<EqualizerPage />} />
               <Route path="/themes" element={<LocalThemeGallery settings={settings} onChange={onSettingsChange} />} />
               <Route path="/shares" element={<SharesPage />} />
-              <Route path="/shares/public/:shareUniqueId" element={<PublicSharePage />} />
+              <Route path="/melodee" element={<MelodeeSetupPage />} />
             </Routes>
           </Box>
         </Box>
@@ -475,6 +449,6 @@ function AppContent({ settings, onSettingsChange }: AppContentProps) {
         onClose={() => setCommandPaletteOpen(false)}
         commands={commands}
       />
-    </>
+    </MelodeeGate>
   );
 }

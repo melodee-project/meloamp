@@ -1,0 +1,82 @@
+# Melodee connection layer
+
+Everything MeloAmp needs to talk to one Melodee server: where the relay lives,
+how a device signs in, how the credential reaches the relay, and the typed
+surface for the API. Pages consume this; nothing here renders UI except the gate.
+
+## The one door
+
+```
+renderer ──/relay/api/v1/...──▶ loopback relay ──https──▶ Melodee server
+             (same origin)         (Electron shell /
+                                    `vite dev` plugin)
+```
+
+The renderer never contacts the server directly and never sends a cross-origin
+request. `relay.ts` is the single definition of the relay's address.
+
+| Route | Purpose |
+| --- | --- |
+| `GET/POST /relay/configure` | Which Melodee base URL the relay forwards to (`GET` for diagnostics) |
+| `PUT/DELETE /relay/session` | Hand the bearer to the relay / withdraw it — this is what authenticates `<audio>`, which cannot send headers |
+| `/relay/api/v1/*` | Everything else, forwarded verbatim after a path rewrite |
+
+The relay refuses non-loopback plain-HTTP targets, cloud metadata addresses,
+credentials in the URL, cross-origin requests, and does not forward cookies. It
+answers with the Melodee error envelope so the renderer has one error path.
+Replies use plain `http.ServerResponse` methods so the same router runs under the
+Electron Express server and under Vite.
+
+## Sign-in (OAuth 2.0 Device Authorization Grant)
+
+`session.ts` is the state machine. MeloAmp never sees a password.
+
+```
+startSignIn() ──▶ POST /auth/device/code ──▶ userCode + verificationUri
+        poll /auth/device/token  (authorization_pending | slow_down)
+        approved ──▶ bearer + expiry stored ──▶ notify() ──▶ relay
+```
+
+- Storage: `melodee.serverUrl` (localStorage), `melodee.deviceToken` +
+  `melodee.tokenExpiresAtMillis` (localStorage), the in-flight device code
+  (sessionStorage) so a window reload resumes polling instead of issuing a
+  second code.
+- Every state change dispatches `SESSION_CHANGED_EVENT`. Read state through the
+  accessors **in a subscriber callback** — reading `getChallenge()` only during
+  render misses updates that leave the stage unchanged.
+- Melodee reports a still-pending grant as an OAuth error body
+  (`{"error":{"code":"authorization_pending"}}`), and an error envelope carries
+  `error.code`, never `error.error`.
+
+## Modules
+
+| File | Role |
+| --- | --- |
+| `relay.ts` | Relay address + control paths |
+| `server.ts` | Configured server, capabilities probe, relay target sync |
+| `session.ts` | Device flow, credential storage, session events, sign-out |
+| `http.ts` | `fetch` transport (bearer, 1 MiB response cap, error envelopes) |
+| `routes.ts` | Every `/api/v1` path, from `api/openapi/v1/openapi.json` |
+| `wire.ts` | Wire types, field-for-field from the OpenAPI components |
+| `capabilities.ts` | The capabilities document |
+| `api.ts` | Typed calls — new code calls this, not the transport |
+| `view.ts` | Wire → view mappers (`/view` endpoints) |
+| `index.ts` | `initMelodee()`: keep the relay's target and bearer in sync |
+
+`../api.ts` is the relay-backed axios transport the not-yet-migrated pages use;
+it attaches the device bearer and drops the session when the server refuses it.
+
+## Gate
+
+`components/MelodeeGate.tsx` renders Server → Sign in → Ready and mounts the
+application only when a credential exists, so no page can fire a request that
+would answer 401. `pages/MelodeeSetupPage.tsx` changes the server, re-authenticates
+and signs out.
+
+## Still to migrate
+
+`../apiRoutes.ts` and the pages still speak the previous API's path and response
+vocabulary (`/songs`, `/system/stats`, `{ data, meta }`). Melodee answers
+`/tracks`, `/releases`, paged `{ items, nextCursor }` and `{ data, meta }` only
+for views. Migrate page by page onto `melodee/api.ts` plus `view.ts`; the
+transport, credential and gate already work.

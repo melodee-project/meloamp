@@ -1,0 +1,76 @@
+/**
+ * Melodee API paths, relative to the same-origin relay base (`/relay/api/v1`).
+ *
+ * One place spells out the native endpoint layout, so page code reads
+ * `MELODEE_ROUTES.playlistEntry(id, entryId)` instead of assembling strings, and
+ * a contract change is a one-line fix here. The relay appends everything below
+ * `/relay` to the configured server's `/api/v1`, and the server has no
+ * compatibility routes: there is nothing else to point at.
+ */
+
+const id = (value: string) => encodeURIComponent(value);
+
+export const MELODEE_ROUTES = {
+  /** Public service descriptor; also the reachability probe. */
+  capabilities: () => '/capabilities',
+
+  // Device Authorization Grant (RFC 8628). Both are unauthenticated.
+  deviceCode: () => '/auth/device/code',
+  deviceToken: () => '/auth/device/token',
+
+  // Catalog.
+  artists: () => '/artists',
+  artist: (artistId: string) => `/artists/${id(artistId)}`,
+  releases: () => '/releases',
+  release: (releaseId: string) => `/releases/${id(releaseId)}`,
+  tracks: () => '/tracks',
+  track: (trackId: string) => `/tracks/${id(trackId)}`,
+  genres: () => '/genres',
+  search: () => '/search',
+  /** Server-curated radio seeded by one track, or by listener history when omitted. */
+  autoplay: () => '/playback/autoplay',
+
+  // Favorites.
+  favorites: () => '/favorites',
+  favorite: (trackId: string) => `/tracks/${id(trackId)}/favorite`,
+  favoriteState: (trackId: string) => `/tracks/${id(trackId)}/favorite`,
+
+  // Per-track listener state: favorite, rating and dislike are independent facts.
+  listenerState: (trackId: string) => `/tracks/${id(trackId)}/listener-state`,
+  rating: (trackId: string) => `/tracks/${id(trackId)}/rating`,
+  dislike: (trackId: string) => `/tracks/${id(trackId)}/dislike`,
+
+  // Playback events and history.
+  plays: () => '/plays',
+  history: () => '/history',
+  recent: () => '/history/recent',
+  listeningStats: () => '/stats/listening',
+
+  // Playlists (static, dynamic MQL and concert).
+  playlists: () => '/playlists',
+  playlist: (playlistId: string) => `/playlists/${id(playlistId)}`,
+  playlistEntries: (playlistId: string) => `/playlists/${id(playlistId)}/entries`,
+  playlistEntry: (playlistId: string, entryId: string) => `/playlists/${id(playlistId)}/entries/${id(entryId)}`,
+  playlistOrder: (playlistId: string) => `/playlists/${id(playlistId)}/order`,
+  playlistExport: (playlistId: string) => `/playlists/${id(playlistId)}/export`,
+  playlistImport: () => '/playlists/import',
+
+  // Melodee Query Language, the server-side engine behind dynamic playlists.
+  mqlFields: () => '/mql/fields',
+  mqlValidate: () => '/mql/validate',
+  mqlExecute: () => '/mql/execute',
+
+  // Shares.
+  shares: () => '/shares',
+  share: (shareId: string) => `/shares/${id(shareId)}`,
+  publicShare: (token: string) => `/public/shares/${id(token)}`,
+  publicShareStream: (token: string, trackId: string) => `/public/shares/${id(token)}/tracks/${id(trackId)}/stream`,
+
+  // Notifications.
+  notifications: () => '/notifications',
+  notificationRead: (notificationId: string) => `/notifications/${id(notificationId)}/read`,
+  notificationsReadAll: () => '/notifications/read-all',
+} as const;
+
+/** The stream path is handed to `<audio>`; the relay authenticates it. */
+export const trackStreamPath = (trackId: string) => `${MELODEE_ROUTES.track(trackId)}/stream`;

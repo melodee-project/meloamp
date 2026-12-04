@@ -1,18 +1,56 @@
-import { defineConfig } from 'vitest/config';
+import { createRequire } from 'node:module';
+import { defineConfig, type Plugin } from 'vitest/config';
 import react from '@vitejs/plugin-react';
+
+const require = createRequire(import.meta.url);
+// The Electron shell owns the loopback relay; the dev server mounts the same
+// module so browser development hits the identical same-origin API path.
+type MelodeeRelayModule = {
+  createMelodeeRelay: (options: {
+    load: () => string | null;
+    save: (baseUrl: string | null) => void;
+    log?: (message: string) => void;
+  }) => Plugin;
+};
+const { createMelodeeRelay } = require('../electron/melodeeRelay.js') as MelodeeRelayModule;
+
+/**
+ * Serve `/relay/...` in `vite dev` exactly like the packaged shell does, so the
+ * renderer never talks to a Melodee server cross-origin. The dev target lives in
+ * memory only: the app pushes its configured server URL on start.
+ */
+function melodeeRelay(): Plugin {
+  let baseUrl: string | null = null;
+  return {
+    name: 'melodee-relay',
+    configureServer(server) {
+      server.middlewares.use(
+        createMelodeeRelay({
+          load: () => baseUrl,
+          save: (next) => {
+            baseUrl = next;
+          },
+          log: (message) => server.config.logger.info(`[relay] ${message}`),
+        }) as never,
+      );
+    },
+  };
+}
 
 /**
  * One config for dev, build, and tests.
  *
  * The app is served from the Electron shell at the site root, but relative
  * asset paths keep `vite preview` and direct `file://` inspection working too.
- * `envPrefix` keeps the documented `REACT_APP_API_URL` workflow alive while
- * allowing the modern `VITE_` prefix.
+ *
+ * There is no API base URL to configure: every request goes to the same-origin
+ * loopback relay (`/relay/...`). `VITE_MELODEE_SERVER_URL` merely pre-fills the
+ * Melodee server the app points the relay at on first run.
  */
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), melodeeRelay()],
   base: './',
-  envPrefix: ['VITE_', 'REACT_APP_'],
+  envPrefix: ['VITE_'],
   build: {
     outDir: 'build',
     sourcemap: false,

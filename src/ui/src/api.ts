@@ -1,29 +1,26 @@
-import axios, { AxiosRequestConfig, AxiosResponse, InternalAxiosRequestConfig } from 'axios';
-import { LoginRequest, LoginResponse, Meta } from './apiModels';
-import { clearUser, readJsonFromStorage } from './storage';
-import { getErrorStatus } from './utils/errors';
-import { normalizeServerUrl } from './utils/serverUrl';
+/**
+ * The transport the not-yet-migrated pages use.
+ *
+ * MeloAmp speaks only the native Melodee API (`/api/v1/...`). Pages never
+ * contact the server directly: requests go to the same-origin loopback relay,
+ * which forwards them to the configured Melodee server. Credentials come from
+ * the OAuth 2.0 Device Authorization Grant (`melodee/session.ts`); there is no
+ * email/password sign-in, no refresh token and no API key anywhere in this app.
+ *
+ * New code should call the typed client in `melodee/api.ts` instead. This module
+ * keeps the shape the legacy pages expect (envelope helpers, `apiRequest`) while
+ * the transport and the credential are Melodee's.
+ */
 
-const envApiUrl = import.meta.env.VITE_API_URL ?? import.meta.env.REACT_APP_API_URL;
-let API_BASE = normalizeServerUrl(localStorage.getItem('serverUrl') || envApiUrl || 'http://localhost:4000/api/v1');
+import axios, { AxiosError, AxiosInstance, AxiosRequestConfig, AxiosResponse } from 'axios';
 
-const REFRESH_GRANT = 'meloamp.refreshGrant';
-let sessionGeneration = 0;
-let lastRotation: { previous: string | null; current: string } | null = null;
-type RefreshResponse = AxiosResponse<Pick<LoginResponse, 'token' | 'refreshToken'>>;
-let refreshInFlight: Promise<RefreshResponse> | null = null;
-export const AUTH_CHANGED_EVENT = 'meloamp:auth-changed';
-
-function notifyAuthChanged() {
-  window.dispatchEvent(new Event(AUTH_CHANGED_EVENT));
-}
+import { RELAY_API_BASE } from './melodee/relay';
+import { SESSION_CHANGED_EVENT, clearSession, getAccessToken } from './melodee/session';
+import type { Meta } from './apiModels';
 
 export interface ApiPayload<T> {
   data?: T;
 }
-
-/** Pagination metadata returned by the Melodee API envelope. */
-export type ApiMeta = Meta;
 
 /** A list payload plus its pagination metadata. */
 export interface ApiPage<T> {
@@ -31,140 +28,70 @@ export interface ApiPage<T> {
   meta?: ApiMeta;
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
+/** Broadcast when the credential changes (sign-in, sign-out, expiry). */
+export const AUTH_CHANGED_EVENT = SESSION_CHANGED_EVENT;
 
-/** Maximum envelope depth we unwrap (guards against pathological responses). */
-const MAX_ENVELOPE_DEPTH = 3;
+export type ApiMeta = Meta;
 
-function storeTokens(token: string, refreshToken?: string) {
-  // Bind a rotating grant to the issuing server and the login in this window.
-  if (refreshToken) {
-    sessionStorage.setItem(REFRESH_GRANT, JSON.stringify({ server: API_BASE, access: token, refreshToken }));
-  } else {
-    sessionStorage.removeItem(REFRESH_GRANT);
-  }
-  localStorage.setItem('jwt', token);
-  notifyAuthChanged();
-}
+/** Envelopes are nested at most this deep, so a hostile body cannot loop us. */
+const MAX_ENVELOPE_DEPTH = 4;
 
-export function setJwt(token: string, refreshToken?: string) {
-  sessionGeneration++;
-  lastRotation = null;
-  refreshInFlight = null;
-  storeTokens(token, refreshToken);
-}
-
-export function clearJwt() {
-  sessionGeneration++;
-  lastRotation = null;
-  refreshInFlight = null;
-  sessionStorage.removeItem(REFRESH_GRANT);
-  localStorage.removeItem('jwt');
-  clearUser();
-  notifyAuthChanged();
-}
-
-export function getJwt(): string | null {
-  return localStorage.getItem('jwt');
-}
-
-const api = axios.create({
-  baseURL: API_BASE,
+export const api: AxiosInstance = axios.create({
+  baseURL: RELAY_API_BASE,
+  timeout: 30_000,
 });
 
-type SessionRequest = InternalAxiosRequestConfig & { sessionGeneration?: number; retried?: boolean };
+/** The current Melodee bearer credential, or null while signed out. */
+export function getJwt(): string | null {
+  return getAccessToken();
+}
 
-api.interceptors.request.use((config: SessionRequest) => {
-  const jwt = getJwt();
-  if (jwt) config.headers.Authorization = `Bearer ${jwt}`;
-  config.sessionGeneration = sessionGeneration;
+/**
+ * Forget the credential.
+ *
+ * There is no way to install a credential by hand — it comes from the device
+ * flow — so this only ever clears it, which is what a sign-out does.
+ */
+export function clearJwt(): void {
+  clearSession();
+}
+
+api.interceptors.request.use((config) => {
+  const token = getAccessToken();
+  if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
-}, undefined, { synchronous: true });
+});
 
-const isAuthEndpoint = (url?: string): boolean => {
-  if (!url) return false;
-  return (
-    url.includes('/auth/authenticate') ||
-    url.includes('/auth/refresh') ||
-    url.includes('/auth/password-reset') ||
-    url.includes('/auth/revoke') ||
-    url.includes('/auth/logout')
-  );
-};
-
-export function refreshSession(): Promise<RefreshResponse> {
-  if (refreshInFlight) return refreshInFlight;
-  const generation = sessionGeneration;
-  const access = getJwt();
-  const grant = readJsonFromStorage(sessionStorage, REFRESH_GRANT);
-  const refreshToken = isRecord(grant) && grant.server === API_BASE && grant.access === access
-    && typeof grant.refreshToken === 'string' ? grant.refreshToken : undefined;
-  const request = refreshToken
-    ? api.post('/auth/refresh-token', { refreshToken })
-    : api.post('/auth/refresh');
-
-  refreshInFlight = request.then(response => {
-    const tokens = unwrapApiResponse<Pick<LoginResponse, 'token' | 'refreshToken'>>(response.data);
-    if (!tokens?.token || (refreshToken && !tokens.refreshToken)) throw new Error('Invalid session refresh response');
-    if (generation === sessionGeneration && access === getJwt()) {
-      lastRotation = { previous: access, current: tokens.token };
-      storeTokens(tokens.token, tokens.refreshToken);
-    }
-    return response;
-  }).catch((error: unknown) => {
-    const status = getErrorStatus(error);
-    if (generation === sessionGeneration && access === getJwt() && (status === 401 || status === 403)) clearJwt();
-    throw error;
-  }).finally(() => {
-    if (generation === sessionGeneration) refreshInFlight = null;
-  });
-  return refreshInFlight;
-}
-
+/**
+ * A 401/403 means the device credential is gone (revoked, expired, or the
+ * server was replaced). Drop it so the app gate asks for a new sign-in instead
+ * of replaying a credential the server has already refused.
+ */
 api.interceptors.response.use(
-  (response: AxiosResponse) => response,
-  async (error: unknown) => {
-    const request = (error as { config?: SessionRequest })?.config;
-    if (getErrorStatus(error) !== 401 || !request || request.retried || isAuthEndpoint(request.url)
-        || request.sessionGeneration !== sessionGeneration || !getJwt()) throw error;
-
-    // A late 401 from an old access token can use the renewal another request already completed.
-    if (request.headers.Authorization === `Bearer ${getJwt()}`) {
-      // The refresh request contains a credential in its body. Expose only the original error to callers.
-      try {
-        await refreshSession();
-      } catch {
-        throw error;
-      }
-    }
-    // A different window may have signed in to another account while this request was pending.
-    if (!lastRotation || request.sessionGeneration !== sessionGeneration || lastRotation.current !== getJwt()
-        || request.headers.Authorization !== `Bearer ${lastRotation.previous}`) throw error;
-    request.retried = true;
-    return api.request(request);
-  }
+  (response) => response,
+  (error: AxiosError) => {
+    const status = error.response?.status;
+    if ((status === 401 || status === 403) && getAccessToken()) clearSession();
+    return Promise.reject(error);
+  },
 );
-
-export function setApiBaseUrl(url: string) {
-  if (API_BASE !== url) clearJwt();
-  API_BASE = url;
-  api.defaults.baseURL = url;
-}
-
-export function getApiBaseUrl(): string {
-  return API_BASE;
-}
 
 /** Type guard for the pagination metadata envelope. */
 function isMeta(value: unknown): value is ApiMeta {
   return isRecord(value) && typeof value.totalCount === 'number';
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 /**
  * Unwrap the API envelope (`{ data: payload }`, possibly nested) down to the
  * payload itself. Non-envelope values are returned unchanged, so call sites can
  * use a single helper regardless of endpoint shape.
+ *
+ * The native Melodee API answers with plain objects; this helper exists for the
+ * pages that were written against the older envelope and stay correct either way.
  *
  * Prefer `unwrapApiPage` for list endpoints that also carry `meta`.
  */
@@ -186,7 +113,8 @@ export function unwrapApiResponse<T>(value: unknown): T | null {
  * Unwrap a list endpoint into `{ items, meta }`.
  *
  * Accepts `T[]`, `{ data: T[]; meta? }`, `{ items: T[]; meta? }` and nested
- * envelopes, so pages never need to guess the response shape.
+ * envelopes, so pages never need to guess the response shape. The native API
+ * pages with `{ items, nextCursor }`, which lands on the `items` branch.
  */
 export function unwrapApiPage<T>(value: unknown): ApiPage<T> {
   const unwrapped = unwrapApiResponse<unknown>(value);
@@ -203,6 +131,7 @@ export function unwrapApiPage<T>(value: unknown): ApiPage<T> {
   return { items: [], meta };
 }
 
+/** Substitute `{name}` placeholders in a route template. */
 export function buildEndpoint(path: string, params: Record<string, string | number | boolean> = {}) {
   return Object.entries(params).reduce((next, [name, value]) => {
     const token = encodeURIComponent(String(value));
@@ -217,67 +146,6 @@ export async function apiRequest<T = unknown>(path: string, options: AxiosReques
 /** Convenience GET that forwards an abort signal (see `useApiEffect`). */
 export async function apiGet<T = unknown>(path: string, options: AxiosRequestConfig = {}): Promise<AxiosResponse<T>> {
   return api.get<T>(path, options);
-}
-
-export async function authenticate({ email, password }: LoginRequest): Promise<AxiosResponse<LoginResponse>> {
-  return api.post<LoginResponse>('/auth/authenticate', { email, password });
-}
-
-export async function requestPasswordReset(email: string) {
-  return api.post('/auth/password-reset/request', { email });
-}
-
-export async function confirmPasswordReset(token: string, newPassword: string) {
-  return api.post('/auth/password-reset/confirm', { token, newPassword });
-}
-
-export async function logoutAllDevices() {
-  return api.post('/auth/logout');
-}
-
-export async function revokeSession() {
-  return api.post('/auth/revoke', { reason: 'user_request' });
-}
-
-/** Additive native self-service profile (ADR-0178); no role/state fields. */
-export interface UserProfile {
-  publicApiId: string;
-  username: string;
-  email: string;
-  description: string | null;
-  timeZoneId: string;
-  preferredLanguage: string | null;
-  preferredTheme: string | null;
-  isAdmin: boolean;
-  isEditor: boolean;
-  updatedAt: string;
-}
-
-export interface ProfilePatch {
-  username?: string;
-  email?: string;
-  description?: string | null;
-  timeZoneId?: string;
-  preferredLanguage?: string | null;
-  preferredTheme?: string | null;
-}
-
-export async function getProfile(signal?: AbortSignal): Promise<AxiosResponse<UserProfile>> {
-  return api.get<UserProfile>('/user/me/profile', { signal });
-}
-
-export async function updateProfile(patch: ProfilePatch): Promise<AxiosResponse<UserProfile>> {
-  return api.patch<UserProfile>('/user/me/profile', patch);
-}
-
-export async function uploadAvatar(file: File): Promise<AxiosResponse<{ message: string; updatedAt?: string }>> {
-  return api.post<{ message: string; updatedAt?: string }>('/user/me/avatar', file, {
-    headers: { 'Content-Type': file.type },
-  });
-}
-
-export async function deleteAvatar(): Promise<AxiosResponse<{ message: string }>> {
-  return api.delete<{ message: string }>('/user/me/avatar');
 }
 
 export default api;

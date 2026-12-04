@@ -780,5 +780,43 @@
     "title": "Profile",
     "username": "Username",
     "usernameHint": "Username must be at least 3 characters."
+  },
+  "melodee": {
+    "step": {
+      "server": "Server",
+      "sign_in": "Sign in",
+      "ready": "Ready"
+    },
+    "checking": "Checking the Melodee server…",
+    "serverTitle": "Which Melodee server?",
+    "serverHint": "MeloAmp plays one Melodee library. Enter its address; everything stays between this app and that server.",
+    "serverUrl": "Server address",
+    "serverHelp": "https:// on a real server, or http:// on your own network.",
+    "connect": "Connect",
+    "connecting": "Connecting…",
+    "serverUnreachable": "Could not reach {{url}}. Check the address and that the server is running.",
+    "invalidServerUrl": "Enter a server address like https://music.example.com",
+    "startingSignIn": "Requesting a sign-in code…",
+    "signInTitle": "Sign in to Melodee",
+    "signInHint": "On a phone, tablet or computer, open {{server}} and enter this code to let MeloAmp play your library.",
+    "codeExpiresIn": "This code expires in about {{seconds}} seconds.",
+    "signedIn": "Signed in.",
+    "retry": "Try again",
+    "signOut": "Sign out",
+    "server": "Server",
+    "account": "Account",
+    "signedInAs": "Signed in with a device credential",
+    "notSignedIn": "Not signed in",
+    "changeServer": "Change server",
+    "scopes": "Granted access",
+    "expiresAt": "Credential expires",
+    "setupTitle": "Melodee connection",
+    "setupHint": "Change the server or sign out. Signing out forgets this device's credential; you can revoke it in your Melodee account.",
+    "reconnect": "Sign in again",
+    "deviceGrantUnsupported": "This server does not offer device sign-in",
+    "codeExpired": "That sign-in code expired. Request a new one.",
+    "codeDenied": "The sign-in was declined on the server.",
+    "newCode": "Get a new code",
+    "signInInterrupted": "Sign-in did not complete. Try again."
   }
 }

@@ -6,14 +6,15 @@
     "main.js",
     "preload.js",
     "helpers.js",
+    "melodeeRelay.js",
     "strings.js",
     "build/**/*",
     "package.json"
   ],
   "scripts": {
     "start": "electron .",
-    "test": "node --test helpers.test.js strings.test.js",
-    "lint": "node --check main.js && node --check preload.js && node --check helpers.js && node --check strings.js"
+    "test": "node --test helpers.test.js melodeeRelay.test.js strings.test.js",
+    "lint": "node --check main.js && node --check preload.js && node --check helpers.js && node --check melodeeRelay.js && node --check strings.js"
   },
   "keywords": [],
   "author": "Melodee Team <info@melodee.org>",

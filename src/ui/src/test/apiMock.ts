@@ -4,6 +4,7 @@
  */
 import MockAdapter from 'axios-mock-adapter';
 import api from '../api';
+import { cleanupRelayFetchMock, setupRelayFetchMock } from './relayFetchMock';
 import {
   createMockUser,
   createMockArtist,
@@ -22,6 +23,9 @@ let mockApi: MockAdapter | null = null;
  * Call this in beforeEach or at the start of test files
  */
 export function setupApiMock() {
+  // The device flow speaks fetch; the pages speak axios. Mock both doors.
+  setupRelayFetchMock();
+
   // Clean up any existing mock
   if (mockApi) {
     mockApi.restore();
@@ -54,6 +58,7 @@ export function cleanupApiMock() {
     mockApi.restore();
     mockApi = null;
   }
+  cleanupRelayFetchMock();
 }
 
 /**
@@ -90,13 +95,28 @@ function setupDefaultHandlers(mock: MockAdapter) {
   ];
   const mockStats = createMockStatistics();
 
-  // Authentication endpoints
-  mock.onGet('/user/me').reply(200, mockUser);
-  mock.onPost('/auth/authenticate').reply(200, {
-    user: mockUser,
-    token: 'mock-jwt-token',
-    serverVersion: 1,
+  // Melodee gate: capabilities probe, signed-in principal, and the loopback
+  // relay's control surface (configured target + session bearer handoff).
+  mock.onGet('/capabilities').reply(200, {
+    apiVersion: 'v1',
+    authentication: {
+      deviceAuthorization: {
+        supported: true,
+        clientId: 'meloamp',
+        verificationUriComplete: true,
+        scopes: ['catalog.read'],
+      },
+    },
   });
+  mock.onGet('/auth/principal').reply(200, {
+    accountId: 'account-1',
+    displayName: mockUser.username,
+    capabilities: ['catalog.read'],
+    status: 'active',
+  });
+  mock.onPost('/relay/configure').reply(200, { ok: true, configured: true });
+  mock.onPut(/\/relay\/session$/).reply(200, { ok: true });
+  mock.onDelete(/\/relay\/session$/).reply(200, { ok: true });
 
   // System info endpoint
   mock.onGet('/system/info').reply(200, {

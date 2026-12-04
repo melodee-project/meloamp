@@ -1,5 +1,5 @@
 // main.js - Electron Main Process
-const { app, BrowserWindow, ipcMain, Notification, Menu, dialog, globalShortcut, Tray, nativeImage, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, Notification, Menu, dialog, globalShortcut, Tray, nativeImage, shell, safeStorage } = require('electron');
 const path = require('path');
 const express = require('express');
 const mpris = require('mpris-service');
@@ -9,6 +9,7 @@ const https = require('https');
 const http = require('http');
 const { fileURLToPath } = require('url');
 const { autoUpdater } = require('electron-updater');
+const { createMelodeeRelay } = require('./melodeeRelay');
 const {
   artCachePath,
   formatArtUrl,
@@ -98,6 +99,16 @@ async function startStaticServer() {
     next();
   });
 
+  // Same-origin relay to the configured Melodee server. Mounted before the SPA
+  // catch-all so `/relay/...` never falls through to index.html.
+  server.use(createMelodeeRelay({
+    load: loadMelodeeServerUrl,
+    save: saveMelodeeServerUrl,
+    loadToken: loadMelodeeSession,
+    saveToken: saveMelodeeSession,
+    log: (message) => console.log(`[relay] ${message}`),
+  }));
+
   server.use(express.static(buildPath));
 
   // For all other routes (SPA routing), serve index.html
@@ -113,6 +124,76 @@ async function startStaticServer() {
   SERVER_PORT = staticServer.address().port;
   console.log(`Static server running on ${shellUrl(SERVER_PORT)}`);
   return SERVER_PORT;
+}
+
+/** Where the configured Melodee server base URL lives between runs. */
+function melodeeServerConfigPath() {
+  return path.join(app.getPath('userData'), 'melodee-server.json');
+}
+
+function loadMelodeeServerUrl() {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(melodeeServerConfigPath(), 'utf8'));
+    return typeof parsed.baseUrl === 'string' ? parsed.baseUrl : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveMelodeeServerUrl(baseUrl) {
+  try {
+    fs.mkdirSync(path.dirname(melodeeServerConfigPath()), { recursive: true });
+    fs.writeFileSync(melodeeServerConfigPath(), JSON.stringify({ baseUrl }), { mode: 0o600 });
+  } catch (error) {
+    console.error('Could not persist the Melodee server URL:', error.message);
+  }
+}
+
+/**
+ * Where the Melodee bearer credential lives between runs.
+ *
+ * The device credential is a 30-day bearer token, so it is stored encrypted with
+ * the OS keychain (`safeStorage`) and never in the renderer's storage. When the
+ * platform has no encryption available the credential stays in memory and the
+ * user signs in again after a restart.
+ */
+function melodeeSessionPath() {
+  return path.join(app.getPath('userData'), 'melodee-session.json');
+}
+
+function loadMelodeeSession() {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(melodeeSessionPath(), 'utf8'));
+    if (typeof parsed.tokenEncrypted !== 'string') return null;
+    if (!safeStorage.isEncryptionAvailable()) return null;
+    const accessToken = safeStorage.decryptString(Buffer.from(parsed.tokenEncrypted, 'base64'));
+    const expiresAtMillis = Number(parsed.expiresAtMillis);
+    return { accessToken, expiresAtMillis: Number.isFinite(expiresAtMillis) && expiresAtMillis > 0 ? expiresAtMillis : null };
+  } catch {
+    return null;
+  }
+}
+
+function saveMelodeeSession(session) {
+  try {
+    if (!session || !session.accessToken) {
+      fs.rmSync(melodeeSessionPath(), { force: true });
+      return;
+    }
+    if (!safeStorage.isEncryptionAvailable()) {
+      console.warn('OS credential encryption is unavailable; the Melodee sign-in stays in memory only.');
+      return;
+    }
+    fs.mkdirSync(path.dirname(melodeeSessionPath()), { recursive: true });
+    const payload = {
+      // Only the encrypted form is written to disk.
+      tokenEncrypted: safeStorage.encryptString(session.accessToken).toString('base64'),
+      expiresAtMillis: session.expiresAtMillis ?? null,
+    };
+    fs.writeFileSync(melodeeSessionPath(), JSON.stringify(payload), { mode: 0o600 });
+  } catch (error) {
+    console.error('Could not persist the Melodee credential:', error.message);
+  }
 }
 
 function isDbusSessionAvailable() {

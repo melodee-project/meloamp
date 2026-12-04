@@ -279,14 +279,14 @@ export default function Sidebar({ user, isOpen, onToggle, avatarRevision = 0 }: 
         <ListItem disablePadding>
           <ListItemButton
             component={Link}
-            to="/profile"
+            to="/melodee"
             onClick={() => isMobile && onToggle()}
             sx={{ borderRadius: 1, mx: 1 }}
           >
             <ListItemIcon sx={{ minWidth: 36 }}>
               <ProfileIcon />
             </ListItemIcon>
-            <ListItemText primary={t('nav.profile', 'Profile')} />
+            <ListItemText primary={t('melodee.setupTitle', 'Melodee connection')} />
           </ListItemButton>
         </ListItem>
         <ListItem disablePadding>
