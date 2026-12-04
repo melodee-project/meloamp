@@ -1,45 +1,52 @@
-import { getStoredJwt, stripStreamAuth, withStreamAuth } from './streamUrl';
+import { describe, expect, it } from 'vitest';
 
-describe('stream URL auth', () => {
-  beforeEach(() => {
-    localStorage.clear();
+import { buildPublicShareStreamUrl, buildStreamUrl, stripStreamAuth } from './streamUrl';
+
+describe('buildStreamUrl', () => {
+  it('derives the relay path for a track', () => {
+    expect(buildStreamUrl('track-1')).toBe('/relay/api/v1/tracks/track-1/stream');
   });
 
-  test('withStreamAuth appends the current JWT', () => {
-    localStorage.setItem('jwt', 'token-1');
-    const result = withStreamAuth('https://api.example/song/stream/abc');
-    expect(result).toContain('jwt=token-1');
+  it('escapes an id so it cannot escape its path segment', () => {
+    expect(buildStreamUrl('a/b')).toBe('/relay/api/v1/tracks/a%2Fb/stream');
   });
 
-  test('withStreamAuth is idempotent', () => {
-    localStorage.setItem('jwt', 'token-1');
-    const once = withStreamAuth('/stream/a');
-    const twice = withStreamAuth(once);
-    expect(twice).toBe(once);
+  it('carries no credential', () => {
+    const url = new URL(buildStreamUrl('track-1'), 'http://127.0.0.1:4173');
+    expect([...url.searchParams.keys()]).toEqual([]);
   });
 
-  test('withStreamAuth returns the URL unchanged without a token', () => {
-    expect(withStreamAuth('/stream/a')).toBe('/stream/a');
-    expect(withStreamAuth('')).toBe('');
-    expect(withStreamAuth(undefined)).toBe('');
+  it('is empty when there is no track', () => {
+    expect(buildStreamUrl(undefined)).toBe('');
+    expect(buildStreamUrl('')).toBe('');
+    expect(buildStreamUrl(null)).toBe('');
+  });
+});
+
+describe('buildPublicShareStreamUrl', () => {
+  it('uses the share path, authenticated by the share token itself', () => {
+    expect(buildPublicShareStreamUrl('share-token', 'track-1')).toBe(
+      '/relay/api/v1/public/shares/share-token/tracks/track-1/stream',
+    );
+  });
+});
+
+describe('stripStreamAuth', () => {
+  it('drops credentials a previous MeloAmp stored in a stream URL', () => {
+    const legacy = 'http://127.0.0.1:4173/api/v1/tracks/t1/stream?jwt=abc123';
+    expect(stripStreamAuth(legacy)).toBe('http://127.0.0.1:4173/api/v1/tracks/t1/stream');
+    expect(stripStreamAuth('https://melodee.example/stream?access_token=abc&range=1')).toBe(
+      'https://melodee.example/stream?range=1',
+    );
   });
 
-  test('stripStreamAuth removes credentials and keeps other params', () => {
-    const stripped = stripStreamAuth('https://api.example/stream?a=1&jwt=secret');
-    expect(stripped).not.toContain('jwt');
-    expect(stripped).toContain('a=1');
+  it('leaves a current reference alone', () => {
+    const url = buildStreamUrl('track-1');
+    expect(stripStreamAuth(url)).toBe(url);
   });
 
-  test('stripStreamAuth tolerates junk input', () => {
+  it('is safe on junk', () => {
     expect(stripStreamAuth('')).toBe('');
-    expect(stripStreamAuth(null)).toBe('');
-    expect(() => stripStreamAuth('not a url with spaces')).not.toThrow();
-    expect(stripStreamAuth('not a url with spaces')).not.toContain('jwt');
-  });
-
-  test('getStoredJwt reflects localStorage', () => {
-    expect(getStoredJwt()).toBeNull();
-    localStorage.setItem('jwt', 'abc');
-    expect(getStoredJwt()).toBe('abc');
+    expect(stripStreamAuth('not a url?token=1')).toBe('not a url');
   });
 });

@@ -78,7 +78,7 @@ export default function RecommendationsPage() {
       try {
         const response = await apiRequest<Song | { data: Song }>(`/songs/${item.id}`);
         if (response.data) {
-          if ('id' in response.data && 'title' in response.data && 'streamUrl' in response.data) {
+          if ('id' in response.data && 'title' in response.data) {
             addToQueue(toQueueSong(response.data));
           }
         }

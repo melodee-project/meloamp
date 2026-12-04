@@ -29,6 +29,7 @@ import { apiRequest, buildEndpoint } from '../api';
 import { API_ROUTES } from '../apiRoutes';
 import { PublicShareResponse, PublicSongInfo } from '../apiModels';
 import { useQueueStore, Song as QueueSong } from '../queueStore';
+import { buildPublicShareStreamUrl } from '../utils/streamUrl';
 import { getErrorMessage } from '../utils/errors';
 
 function formatDuration(totalMs: number) {
@@ -41,7 +42,7 @@ function formatDuration(totalMs: number) {
   return `${minutes}:${remaining.toString().padStart(2, '0')}`;
 }
 
-function buildQueueSong(song: PublicSongInfo, share: PublicShareResponse): QueueSong {
+function buildQueueSong(song: PublicSongInfo, share: PublicShareResponse, shareToken: string): QueueSong {
   const artist = {
     id: share.artist?.id || '',
     thumbnailUrl: '',
@@ -79,7 +80,7 @@ function buildQueueSong(song: PublicSongInfo, share: PublicShareResponse): Queue
     artist: artist as QueueSong['artist'],
     album: album as QueueSong['album'],
     imageUrl: share.imageUrl || share.thumbnailUrl || '',
-    url: song.streamUrl,
+    url: buildPublicShareStreamUrl(shareToken, song.id),
     durationMs: song.durationMs || 0,
     userStarred: false,
     userRating: 0,
@@ -148,7 +149,7 @@ export default function PublicSharePage() {
   const playAll = () => {
     if (!share) return;
     songs.forEach((song) => {
-      addToQueue(buildQueueSong(song, share));
+      addToQueue(buildQueueSong(song, share, shareUniqueId));
     });
   };
 
@@ -229,7 +230,7 @@ export default function PublicSharePage() {
                   <Button
                     size="small"
                     startIcon={<PlayArrow />}
-                    onClick={() => addToQueue(buildQueueSong(song, share))}
+                    onClick={() => addToQueue(buildQueueSong(song, share, shareUniqueId))}
                   >
                     {t('player.play')}
                   </Button>

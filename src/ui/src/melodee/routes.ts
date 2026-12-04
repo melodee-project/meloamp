@@ -25,6 +25,8 @@ export const MELODEE_ROUTES = {
   release: (releaseId: string) => `/releases/${id(releaseId)}`,
   tracks: () => '/tracks',
   track: (trackId: string) => `/tracks/${id(trackId)}`,
+  /** Handed to `<audio>`; the relay authenticates it, so the URL holds no secret. */
+  trackStream: (trackId: string) => `/tracks/${id(trackId)}/stream`,
   genres: () => '/genres',
   search: () => '/search',
   /** Server-curated radio seeded by one track, or by listener history when omitted. */
@@ -66,11 +68,15 @@ export const MELODEE_ROUTES = {
   publicShare: (token: string) => `/public/shares/${id(token)}`,
   publicShareStream: (token: string, trackId: string) => `/public/shares/${id(token)}/tracks/${id(trackId)}/stream`,
 
+  // The presenting credential itself. Of every `/auth/*` route, only this one
+  // and `principal` accept a device-grant bearer; the rest are interactive-only.
+  principal: () => '/auth/principal',
+  automationCredentialSelf: () => '/auth/automation-tokens/self',
+
   // Notifications.
   notifications: () => '/notifications',
   notificationRead: (notificationId: string) => `/notifications/${id(notificationId)}/read`,
   notificationsReadAll: () => '/notifications/read-all',
 } as const;
 
-/** The stream path is handed to `<audio>`; the relay authenticates it. */
-export const trackStreamPath = (trackId: string) => `${MELODEE_ROUTES.track(trackId)}/stream`;
+

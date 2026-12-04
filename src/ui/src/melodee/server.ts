@@ -4,16 +4,22 @@
  * The renderer never contacts the server directly: it uses the same-origin
  * loopback relay (`/relay/...`) served by the Electron shell (and by `vite dev`
  * with the same module). The relay only forwards to a base URL that has been
- * configured here, so switching servers is a single round trip.
+ * configured here, so switching servers is a single round trip — and the
+ * capabilities probe doubles as "is this really a Melodee server".
  */
 
-import api from '../api';
-
-import type { WireCapabilities } from './capabilities';
+import {
+  DEFAULT_MAX_PAGE_SIZE,
+  SUPPORTED_API_VERSION,
+  isCompatibleCapabilities,
+  maxPageSizeOf,
+  type WireCapabilities,
+} from './capabilities';
+import { melodeeGet } from './http';
 import { RELAY_CONFIGURE_PATH } from './relay';
 import { MELODEE_ROUTES } from './routes';
 
-// One definition of the relay's address, shared with the axios transport.
+// One definition of the relay's address, shared with every caller.
 export {
   RELAY_API_BASE,
   RELAY_BASE,
@@ -21,15 +27,50 @@ export {
   RELAY_CONFIGURE_PATH,
   RELAY_SESSION_PATH,
 } from './relay';
+export { SUPPORTED_API_VERSION };
+export type { WireCapabilities };
 
 /** localStorage key holding the Melodee base URL. */
 export const SERVER_URL_STORAGE_KEY = 'melodee.serverUrl';
 /** Broadcast when the configured server changes, so mounted views can follow. */
 export const SERVER_CHANGED_EVENT = 'meloamp:server-changed';
 
-export type ServerProbe =
-  | { ok: true; capabilities: WireCapabilities }
-  | { ok: false; reason: 'not-configured' | 'invalid-url' | 'unreachable' | 'not-melodee' | 'unauthorized' };
+export type ServerProbeFailure =
+  | 'not-configured'
+  | 'invalid-url'
+  | 'unreachable'
+  | 'not-melodee'
+  | 'unsupported-api-version'
+  | 'unauthorized';
+
+export type ServerProbe = { ok: true; capabilities: WireCapabilities } | { ok: false; reason: ServerProbeFailure };
+
+/** The last capabilities document read from the configured server, if any. */
+let lastCapabilities: WireCapabilities | null = null;
+
+export function getCapabilities(): WireCapabilities | null {
+  return lastCapabilities;
+}
+
+/** Largest page size the configured server accepts (25 until it says otherwise). */
+export function getMaxPageSize(): number {
+  return maxPageSizeOf(lastCapabilities);
+}
+
+/**
+ * The play policy the server applies to `POST /plays`.
+ *
+ * The player uses it to decide when a listen is worth reporting; the server
+ * always has the final say, so this is an optimisation, never a claim.
+ */
+export function getPlayPolicy(): { minimumPlayedMs: number; minimumFractionBasisPoints: number } | null {
+  const caps = lastCapabilities;
+  if (!caps || typeof caps.playMinimumPlayedMs !== 'number') return null;
+  return {
+    minimumPlayedMs: caps.playMinimumPlayedMs,
+    minimumFractionBasisPoints: caps.playMinimumFractionBasisPoints ?? 0,
+  };
+}
 
 export function getServerBaseUrl(): string | null {
   try {
@@ -47,6 +88,7 @@ export function setStoredServerBaseUrl(baseUrl: string | null): void {
   } catch {
     /* Storage is unavailable (private mode); the relay still holds the target. */
   }
+  lastCapabilities = null;
   window.dispatchEvent(new Event(SERVER_CHANGED_EVENT));
 }
 
@@ -68,14 +110,26 @@ export function looksLikeServerUrl(raw: string): boolean {
   }
 }
 
+async function relayRequest<T>(path: string, init: RequestInit): Promise<{ status: number; data: T | null }> {
+  const response = await fetch(path, init);
+  // The relay answers some control routes with no body at all, and a proxy can
+  // answer with HTML, so a non-JSON body is a null payload rather than a crash.
+  const text = await response.text().catch(() => '');
+  try {
+    return { status: response.status, data: text ? (JSON.parse(text) as T) : null };
+  } catch {
+    return { status: response.status, data: null };
+  }
+}
+
 /** Push the configured base URL into the relay (idempotent, safe at startup). */
 export async function pushServerToRelay(baseUrl: string): Promise<boolean> {
-  const response = await api.post(
-    RELAY_CONFIGURE_PATH,
-    { baseUrl },
-    { baseURL: '', headers: { 'content-type': 'application/json' }, timeout: 10_000, validateStatus: () => true },
-  );
-  return response.status === 200;
+  const { status } = await relayRequest(RELAY_CONFIGURE_PATH, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ baseUrl }),
+  });
+  return status === 200;
 }
 
 /**
@@ -98,27 +152,21 @@ export async function configureServer(rawBaseUrl: string): Promise<ServerProbe> 
   return probeServer();
 }
 
-/** Ask the relay for the server's capabilities through the API base. */
+/** Ask the relay for the server's capabilities and check the API family. */
 export async function probeServer(): Promise<ServerProbe> {
   if (!getServerBaseUrl()) return { ok: false, reason: 'not-configured' };
   try {
-    const response = await api.get<WireCapabilities>(MELODEE_ROUTES.capabilities(), {
-      timeout: 10_000,
-      validateStatus: () => true,
-    });
-    if (response.status === 401 || response.status === 403) return { ok: false, reason: 'unauthorized' };
-
-    const body = response.data;
-    // Any Melodee server reports the schema family it speaks. `authentication`
-    // is an object keyed by method (deviceAuthorization), never an array.
-    const looksLikeMelodee =
-      response.status === 200 &&
-      typeof body === 'object' &&
-      body !== null &&
-      typeof body.apiVersion === 'string';
-    return looksLikeMelodee ? { ok: true, capabilities: body } : { ok: false, reason: 'not-melodee' };
-  } catch {
-    return { ok: false, reason: 'unreachable' };
+    const capabilities = await melodeeGet<WireCapabilities>(MELODEE_ROUTES.capabilities());
+    if (typeof capabilities?.apiVersion !== 'string') return { ok: false, reason: 'not-melodee' };
+    if (capabilities.apiVersion !== SUPPORTED_API_VERSION) return { ok: false, reason: 'unsupported-api-version' };
+    if (!isCompatibleCapabilities(capabilities)) return { ok: false, reason: 'unsupported-api-version' };
+    lastCapabilities = capabilities;
+    return { ok: true, capabilities };
+  } catch (error) {
+    const status = (error as { status?: number }).status ?? 0;
+    if (status === 401 || status === 403) return { ok: false, reason: 'unauthorized' };
+    if (status === 0) return { ok: false, reason: 'unreachable' };
+    return { ok: false, reason: 'not-melodee' };
   }
 }
 
@@ -132,14 +180,12 @@ export async function syncServerToRelay(): Promise<void> {
   const baseUrl = getServerBaseUrl();
   if (!baseUrl) return;
   try {
-    const current = await api.get<{ baseUrl?: string | null }>(RELAY_CONFIGURE_PATH, {
-      baseURL: '',
-      timeout: 5_000,
-      validateStatus: () => true,
-    });
+    const current = await relayRequest<{ baseUrl?: string | null }>(RELAY_CONFIGURE_PATH, { method: 'GET' });
     if (current.status === 200 && current.data?.baseUrl === baseUrl.replace(/\/+$/, '')) return;
     await pushServerToRelay(baseUrl);
   } catch {
     /* The relay is not reachable (tests, static preview); API calls will report it. */
   }
 }
+
+export { DEFAULT_MAX_PAGE_SIZE };

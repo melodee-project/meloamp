@@ -6,7 +6,7 @@
 // state never contains tokens and the next track uses the current token.
 import { Song as ApiSong, Artist, Album } from '../apiModels';
 import { Song } from '../queueStore';
-import { stripStreamAuth } from '../utils/streamUrl';
+import { buildStreamUrl } from '../utils/streamUrl';
 
 const EMPTY_ARTIST: Artist = {
   id: '',
@@ -54,7 +54,7 @@ export function toQueueSong(song: ApiSong): Song {
       }
       : EMPTY_ALBUM,
     imageUrl: song.imageUrl || song.thumbnailUrl,
-    url: stripStreamAuth(song.streamUrl || ''),
+    url: buildStreamUrl(song.id),
     durationMs: song.durationMs,
     userStarred: song.userStarred ?? false,
     userRating: song.userRating ?? 0,

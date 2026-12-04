@@ -5,6 +5,7 @@
 import MockAdapter from 'axios-mock-adapter';
 import api from '../api';
 import { cleanupRelayFetchMock, setupRelayFetchMock } from './relayFetchMock';
+import { MOCK_CAPABILITIES } from './melodeeFixtures';
 import {
   createMockUser,
   createMockArtist,
@@ -97,17 +98,7 @@ function setupDefaultHandlers(mock: MockAdapter) {
 
   // Melodee gate: capabilities probe, signed-in principal, and the loopback
   // relay's control surface (configured target + session bearer handoff).
-  mock.onGet('/capabilities').reply(200, {
-    apiVersion: 'v1',
-    authentication: {
-      deviceAuthorization: {
-        supported: true,
-        clientId: 'meloamp',
-        verificationUriComplete: true,
-        scopes: ['catalog.read'],
-      },
-    },
-  });
+  mock.onGet('/capabilities').reply(200, MOCK_CAPABILITIES);
   mock.onGet('/auth/principal').reply(200, {
     accountId: 'account-1',
     displayName: mockUser.username,

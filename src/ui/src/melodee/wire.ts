@@ -15,17 +15,15 @@
  * When the API artifact changes, change these types in the same commit.
  */
 
-export type {
-  WireAuthenticationCapability,
-  WireCapabilities,
-  WireDeviceAuthorizationCapability,
-} from './capabilities';
+export type { WireCapabilities } from './capabilities';
 
+/** @schema PageArtist */
 export interface WireArtistPage {
   items: WireArtist[];
   nextCursor?: string;
 }
 
+/** @schema ArtistDetail */
 export interface WireArtistDetail {
   aliases: WireArtistAlias[];
   id: string;
@@ -38,11 +36,13 @@ export interface WireArtistDetail {
   sortName?: string | null;
 }
 
+/** @schema PageRelease */
 export interface WireReleasePage {
   items: WireRelease[];
   nextCursor?: string;
 }
 
+/** @schema ReleaseDetail */
 export interface WireReleaseDetail {
   classification: string;
   id: string;
@@ -54,11 +54,13 @@ export interface WireReleaseDetail {
   tracks: WireMembership[];
 }
 
+/** @schema PageTrack */
 export interface WireTrackPage {
   items: WireTrack[];
   nextCursor?: string;
 }
 
+/** @schema TrackDetail */
 export interface WireTrackDetail {
   credits: WireTrackCredit[];
   favorite: boolean;
@@ -73,6 +75,7 @@ export interface WireTrackDetail {
   preferredAsset?: WirePreferredAsset;
 }
 
+/** @schema Search */
 export interface WireSearch {
   artists: WireArtist[];
   nextCursors: WireSearchCursors;
@@ -80,43 +83,51 @@ export interface WireSearch {
   tracks: WireTrack[];
 }
 
+/** @schema GenreRegistry */
 export interface WireGenreRegistry {
   items: WireGenre[];
   registryVersion: number;
 }
 
+/** @schema AutoplayPage */
 export interface WireAutoplayPage {
   items: WireTrack[];
   policy: WireAutoplayPolicy;
 }
 
+/** @schema Favorite */
 export interface WireFavorite {
   favorite: boolean;
   trackId: string;
 }
 
 /** Favorite, rating and dislike are independent facts on the canonical Track. */
+/** @schema TrackListenerState */
 export interface WireTrackListenerState {
   disliked: boolean;
   favorite: boolean;
   rating: number | null;
 }
 
+/** @schema PlayResult */
 export interface WirePlayResult {
   eventId: string;
   qualification: string;
   recorded: boolean;
 }
 
+/** @schema HistoryPage */
 export interface WireHistoryPage {
   items: WireHistoryEvent[];
   nextCursor?: string | null;
 }
 
+/** @schema RecentPage */
 export interface WireRecentPage {
   items: WireRecentTrack[];
 }
 
+/** @schema ListeningStats */
 export interface WireListeningStats {
   days: WireListeningDay[];
   fromMillis: number;
@@ -128,11 +139,13 @@ export interface WireListeningStats {
   totals: WireListeningTotals;
 }
 
+/** @schema PlaylistPage */
 export interface WirePlaylistPage {
   items: WirePlaylist[];
   nextCursor?: string | null;
 }
 
+/** @schema Playlist */
 export interface WirePlaylist {
   entryCount: number;
   id: string;
@@ -149,6 +162,7 @@ export interface WirePlaylist {
   mqlQuery?: string | null;
 }
 
+/** @schema PlaylistDetail */
 export interface WirePlaylistDetail {
   entries: WirePlaylistEntry[];
   entryCount: number;
@@ -167,15 +181,18 @@ export interface WirePlaylistDetail {
   mqlQuery?: string | null;
 }
 
+/** @schema PlaylistAddedEntry */
 export interface WirePlaylistAddedEntry {
   entryId: string;
   revision: number;
 }
 
+/** @schema PlaylistRevision */
 export interface WirePlaylistRevision {
   revision: number;
 }
 
+/** @schema PlaylistExport */
 export interface WirePlaylistExport {
   entries: WirePlaylistEntry[];
   exportedAtMillis: number;
@@ -190,6 +207,7 @@ export interface WirePlaylistExport {
   mqlQuery?: string | null;
 }
 
+/** @schema PlaylistImportResult */
 export interface WirePlaylistImportResult {
   entriesWritten: number;
   playlistId: string;
@@ -197,11 +215,13 @@ export interface WirePlaylistImportResult {
   revision: number;
 }
 
+/** @schema MqlRegistry */
 export interface WireMqlRegistry {
   fields: WireMqlField[];
   version: "mql/1";
 }
 
+/** @schema MqlValidation */
 export interface WireMqlValidation {
   errors: WireMqlError[];
   valid: boolean;
@@ -209,16 +229,19 @@ export interface WireMqlValidation {
   nodeCount?: number | null;
 }
 
+/** @schema MqlExecution */
 export interface WireMqlExecution {
   items: WireTrack[];
   version: "mql/1";
   nextCursor?: string | null;
 }
 
+/** @schema ShareList */
 export interface WireShareList {
   items: WireShareSummary[];
 }
 
+/** @schema ShareCreated */
 export interface WireShareCreated {
   expiresAtMillis: number;
   id: string;
@@ -227,6 +250,7 @@ export interface WireShareCreated {
   maxUses?: number | null;
 }
 
+/** @schema ShareRecipientView */
 export interface WireShareRecipientView {
   expiresAtMillis: number;
   items: WireShareRecipientItem[];
@@ -236,14 +260,17 @@ export interface WireShareRecipientView {
   title?: string | null;
 }
 
+/** @schema NotificationInbox */
 export interface WireNotificationInbox {
   items: WireInboxNotification[];
 }
 
+/** @schema NotificationMarked */
 export interface WireNotificationMarked {
   updated: number;
 }
 
+/** @schema DeviceCodeResponse */
 export interface WireDeviceCode {
   deviceCode: string;
   expiresIn: number;
@@ -252,6 +279,7 @@ export interface WireDeviceCode {
   verificationUri: string;
 }
 
+/** @schema DeviceTokenResponse */
 export interface WireDeviceToken {
   accessToken: string;
   expiresIn: number;
@@ -259,20 +287,24 @@ export interface WireDeviceToken {
   tokenType: string;
 }
 
+/** @schema Error */
 export interface WireApiError {
   error: { code: string; message: string; fields: Record<string, unknown>[] };
 }
 
+/** @schema Artist */
 export interface WireArtist {
   id: string;
   name: string;
 }
 
+/** @schema ArtistAlias */
 export interface WireArtistAlias {
   name: string;
   scope: string;
 }
 
+/** @schema Release */
 export interface WireRelease {
   classification: string;
   id: string;
@@ -283,6 +315,7 @@ export interface WireRelease {
   title: string;
 }
 
+/** @schema Membership */
 export interface WireMembership {
   discNumber: number;
   id: string;
@@ -292,6 +325,7 @@ export interface WireMembership {
   displayTitle?: string;
 }
 
+/** @schema Track */
 export interface WireTrack {
   favorite: boolean;
   id: string;
@@ -299,6 +333,7 @@ export interface WireTrack {
   durationMs?: number | null;
 }
 
+/** @schema PreferredAsset */
 export interface WirePreferredAsset {
   digest: string;
   format: string;
@@ -307,6 +342,7 @@ export interface WirePreferredAsset {
   streamUrl: string;
 }
 
+/** @schema TrackCredit */
 export interface WireTrackCredit {
   artistId: string;
   artistName: string;
@@ -315,6 +351,7 @@ export interface WireTrackCredit {
   billingText?: string | null;
 }
 
+/** @schema TrackMembershipRef */
 export interface WireTrackMembershipRef {
   discNumber: number;
   id: string;
@@ -326,12 +363,14 @@ export interface WireTrackMembershipRef {
   displayTitle?: string | null;
 }
 
+/** @schema SearchCursors */
 export interface WireSearchCursors {
   artists?: string | null;
   releases?: string | null;
   tracks?: string | null;
 }
 
+/** @schema Genre */
 export interface WireGenre {
   extension: boolean;
   id: string;
@@ -339,6 +378,7 @@ export interface WireGenre {
   name: string;
 }
 
+/** @schema AutoplayPolicy */
 export interface WireAutoplayPolicy {
   affectsExplicitPlayback: boolean;
   enabled: boolean;
@@ -346,6 +386,7 @@ export interface WireAutoplayPolicy {
   excludesDisliked: boolean;
 }
 
+/** @schema HistoryEvent */
 export interface WireHistoryEvent {
   id: string;
   occurredAtMillis: number;
@@ -355,6 +396,7 @@ export interface WireHistoryEvent {
   trackId: string;
 }
 
+/** @schema RecentTrack */
 export interface WireRecentTrack {
   lastPlayedAtMillis: number;
   playCount: number;
@@ -362,6 +404,7 @@ export interface WireRecentTrack {
   trackId: string;
 }
 
+/** @schema ListeningTotals */
 export interface WireListeningTotals {
   distinctArtists: number;
   distinctReleases: number;
@@ -370,12 +413,14 @@ export interface WireListeningTotals {
   plays: number;
 }
 
+/** @schema ListeningDay */
 export interface WireListeningDay {
   date: string;
   playedMillis: number;
   plays: number;
 }
 
+/** @schema TrackChartRow */
 export interface WireTrackChartRow {
   playedMillis: number;
   plays: number;
@@ -383,6 +428,7 @@ export interface WireTrackChartRow {
   trackId: string;
 }
 
+/** @schema ArtistChartRow */
 export interface WireArtistChartRow {
   artistId: string;
   name: string;
@@ -390,6 +436,7 @@ export interface WireArtistChartRow {
   plays: number;
 }
 
+/** @schema ReleaseChartRow */
 export interface WireReleaseChartRow {
   playedMillis: number;
   plays: number;
@@ -397,6 +444,7 @@ export interface WireReleaseChartRow {
   title: string;
 }
 
+/** @schema PlaylistConcert */
 export interface WirePlaylistConcert {
   artistId?: string | null;
   city?: string | null;
@@ -404,6 +452,7 @@ export interface WirePlaylistConcert {
   venue?: string | null;
 }
 
+/** @schema PlaylistEntry */
 export interface WirePlaylistEntry {
   available: boolean;
   id: string;
@@ -414,11 +463,13 @@ export interface WirePlaylistEntry {
   section?: string | null;
 }
 
+/** @schema PlaylistEvaluation */
 export interface WirePlaylistEvaluation {
   items: WireTrack[];
   nextCursor?: string | null;
 }
 
+/** @schema MqlField */
 export interface WireMqlField {
   description: string;
   kind: "string" | "int" | "bool";
@@ -426,6 +477,7 @@ export interface WireMqlField {
   nullable: boolean;
 }
 
+/** @schema MqlError */
 export interface WireMqlError {
   code: string;
   end: number;
@@ -433,6 +485,7 @@ export interface WireMqlError {
   start: number;
 }
 
+/** @schema ShareSummary */
 export interface WireShareSummary {
   createdAtMillis: number;
   expiresAtMillis: number;
@@ -446,6 +499,7 @@ export interface WireShareSummary {
   title?: string | null;
 }
 
+/** @schema ShareRecipientItem */
 export interface WireShareRecipientItem {
   playable: boolean;
   title: string;
@@ -458,6 +512,7 @@ export interface WireShareRecipientItem {
   streamPath?: string | null;
 }
 
+/** @schema InboxNotification */
 export interface WireInboxNotification {
   createdAtMillis: number;
   eventKind: string;
@@ -473,8 +528,22 @@ export interface WireInboxNotification {
  * Automation scope payload. The contract exposes no fields today; it is a
  * document the client must tolerate rather than model, so it is an open record.
  */
-export type WireAutomationScope = Record<string, unknown>;
+/** @schema AutomationScope */
+export type WireAutomationScope =
+  | 'catalog.read'
+  | 'catalog.favorite.write'
+  | 'playback.report'
+  | 'reporting.read'
+  | 'operations.read'
+  | 'operations.write'
+  | 'catalog.admin.read'
+  | 'catalog.admin.write'
+  | 'providers.read'
+  | 'providers.write'
+  | 'listener.read'
+  | 'listener.write';
 
+/** @schema TrackRef */
 export interface WireTrackRef {
   id: string;
   title: string;
@@ -482,11 +551,125 @@ export interface WireTrackRef {
 
 
 /** `GET /api/v1/auth/principal` — the account behind the presented credential. */
+/** @schema Principal */
 export interface WirePrincipal {
   accountId: string;
-  authenticatedAtMillis?: number | null;
-  automationScopes?: (string | null)[] | null;
+  /** Present but null for an automation credential that never proved interactive auth. */
+  authenticatedAtMillis: number | null;
+  /** Scopes of the automation credential in use; null for an interactive session. */
+  automationScopes: string[] | null;
+  /** Account capabilities, e.g. `admin_accounts`; not implied by any scope. */
   capabilities: string[];
   displayName: string;
   status: "active" | "disabled";
+}
+
+/* ------------------------------------------------------------------ *
+ * Request bodies. The client sends these shapes and nothing else; the
+ * contract guard test (`contract.test.ts`) checks every field against
+ * `contracts/openapi/v1/openapi.json`.
+ * ------------------------------------------------------------------ */
+
+/** @schema DeviceCodeRequest */
+export interface WireDeviceCodeRequest {
+  clientId: string;
+  scopes: string[];
+}
+
+/** @schema PlayRequest */
+export interface WirePlayRequest {
+  /** Client-generated idempotency key; a replay is acknowledged, not double-counted. */
+  eventId: string;
+  trackId: string;
+  /** Milliseconds actually played. */
+  playedMs: number;
+  completion: 'completed' | 'skipped' | 'interrupted' | 'unknown';
+  occurredAtMillis?: number;
+}
+
+/** @schema RatingUpdate */
+export interface WireRatingUpdate {
+  /** 1..5. */
+  rating: number;
+}
+
+/** @schema PlaylistCreate */
+export interface WirePlaylistCreate {
+  title: string;
+  description?: string | null;
+  kind: 'static' | 'dynamic' | 'concert';
+  visibility?: 'private' | 'public';
+  mqlQuery?: string;
+  concert?: WirePlaylistConcert;
+}
+
+/** @schema PlaylistUpdate */
+export interface WirePlaylistUpdate {
+  revision: number;
+  title?: string;
+  description?: string | null;
+  visibility?: 'private' | 'public';
+  mqlQuery?: string;
+  concert?: WirePlaylistConcert;
+}
+
+/** @schema PlaylistEntryCreate */
+export interface WirePlaylistEntryCreate {
+  revision: number;
+  trackId: string;
+  position?: number;
+  section?: string;
+  note?: string;
+}
+
+/** @schema PlaylistEntryMove */
+export interface WirePlaylistEntryMove {
+  revision: number;
+  position: number;
+  section?: string | null;
+  note?: string | null;
+}
+
+/** @schema PlaylistReorder */
+export interface WirePlaylistReorder {
+  revision: number;
+  entryIds: string[];
+}
+
+/** @schema PlaylistImportEntry */
+export interface WirePlaylistImportEntry {
+  trackId: string;
+  section?: string;
+  note?: string;
+}
+
+/** @schema PlaylistImport */
+export interface WirePlaylistImport {
+  /** `create` makes the playlist from `playlist`; the others target `playlistId`. */
+  mode: 'create' | 'append' | 'replace';
+  idempotencyKey: string;
+  playlistId?: string;
+  revision?: number;
+  playlist?: WirePlaylistCreate;
+  entries: WirePlaylistImportEntry[];
+}
+
+/** @schema MqlValidateRequest */
+export interface WireMqlValidateRequest {
+  query: string;
+}
+
+/** @schema MqlExecuteRequest */
+export interface WireMqlExecuteRequest {
+  query: string;
+  limit?: number;
+  cursor?: string;
+}
+
+/** @schema ShareCreate */
+export interface WireShareCreate {
+  targetKind: 'playlist' | 'release' | 'track';
+  targetId: string;
+  expiresInDays?: number;
+  maxUses?: number;
 }

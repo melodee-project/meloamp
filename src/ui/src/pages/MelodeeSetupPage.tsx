@@ -123,7 +123,7 @@ export default function MelodeeSetupPage() {
           {capabilities && (
             <Typography variant="body2" color="text.secondary">
               Melodee API {capabilities.apiVersion}
-              {capabilities.authentication?.deviceAuthorization?.supported === false && (
+              {capabilities.authentication.includes('bearer') ? null : (
                 <>{' · '}{t('melodee.deviceGrantUnsupported')}</>
               )}
             </Typography>

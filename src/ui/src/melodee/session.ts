@@ -149,7 +149,35 @@ export function onSessionChanged(listener: () => void): () => void {
   return () => window.removeEventListener(SESSION_CHANGED_EVENT, listener);
 }
 
-/** Forget the local credential. The user can revoke it in the Melodee account UI. */
+/**
+ * Sign out: revoke the credential at the server, then forget it.
+ *
+ * A device credential lives for 30 days and Melodee has no interactive session
+ * to end, so forgetting it locally would leave a live credential the user cannot
+ * see. `DELETE /auth/automation-tokens/self` acts on the presenting credential —
+ * the one `/auth/*` call (besides `principal`) a device bearer may make. A 404
+ * counts as revoked: the credential is gone either way. Failure to reach the
+ * server never strands the user: the local credential is dropped regardless.
+ */
+export async function signOut(): Promise<{ revoked: boolean }> {
+  const token = getAccessToken();
+  let revoked = false;
+  if (token) {
+    try {
+      const response = await fetch(`${RELAY_API_BASE}${MELODEE_ROUTES.automationCredentialSelf()}`, {
+        method: 'DELETE',
+        headers: { authorization: `Bearer ${token}` },
+      });
+      revoked = response.ok || response.status === 404;
+    } catch {
+      revoked = false;
+    }
+  }
+  clearSession();
+  return { revoked };
+}
+
+/** Forget the local credential without contacting the server. */
 export function clearSession(): void {
   stopPolling();
   currentChallenge = null;

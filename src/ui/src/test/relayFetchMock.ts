@@ -13,16 +13,10 @@
  */
 
 import { vi } from 'vitest';
+import { MOCK_CAPABILITIES, MOCK_DEVICE_CODE } from './melodeeFixtures';
 
 /** A Melodee device-code response; the long interval keeps tests from polling. */
-export const RELAY_DEVICE_CODE = {
-  deviceCode: 'device-code-for-tests',
-  userCode: 'WQRS-4DP2',
-  verificationUri: 'https://melodee.example.test/device',
-  verificationUriComplete: 'https://melodee.example.test/device?user_code=WQRS-4DP2',
-  expiresIn: 600,
-  interval: 3600,
-};
+export const RELAY_DEVICE_CODE = MOCK_DEVICE_CODE;
 
 function jsonResponse(status: number, body: unknown): Response {
   return {
@@ -33,6 +27,16 @@ function jsonResponse(status: number, body: unknown): Response {
     json: async () => body,
     text: async () => JSON.stringify(body),
   } as Response;
+}
+
+/** A JSON response for a route override. */
+export function relayJson(status: number, body: unknown): Response {
+  return jsonResponse(status, body);
+}
+
+/** A response with no body, for the routes that answer 204. */
+export function relayNoContent(): Response {
+  return { ok: true, status: 204, statusText: '', headers: new Headers(), json: async () => null, text: async () => '' } as Response;
 }
 
 function pathOf(input: RequestInfo | URL): string {
@@ -58,22 +62,14 @@ export function setupRelayFetchMock(overrides: Record<string, (init?: RequestIni
     }
     requests.push({ path, method, body: parsedBody });
 
-    const route = `${method} ${path}`;
+    // Overrides are keyed by method plus contract pathname: the `/relay` prefix the
+    // renderer adds and the `/api/v1` version segment are stripped, as is the query
+    // string (which `requests` carries for assertions). So `GET /tracks/t1`.
+    const pathname = path.replace(/^\/relay/, '').replace(/^\/api\/v1/, '').split('?')[0];
+    const route = `${method} ${pathname}`;
     if (overrides[route]) return overrides[route]!(init);
 
-    if (path.endsWith('/capabilities')) {
-      return jsonResponse(200, {
-        apiVersion: 'v1',
-        authentication: {
-          deviceAuthorization: {
-            supported: true,
-            clientId: 'meloamp',
-            verificationUriComplete: true,
-            scopes: ['catalog.read'],
-          },
-        },
-      });
-    }
+    if (path.endsWith('/capabilities')) return jsonResponse(200, MOCK_CAPABILITIES);
     if (path.endsWith('/auth/device/code') && method === 'POST') return jsonResponse(200, RELAY_DEVICE_CODE);
     if (path.endsWith('/auth/device/token') && method === 'POST') {
       // Melodee reports a still-pending grant as an OAuth error body on 200.

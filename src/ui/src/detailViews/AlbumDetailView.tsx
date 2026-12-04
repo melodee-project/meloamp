@@ -10,6 +10,7 @@ import { getErrorMessage } from '../utils/errors';
 import { useTranslation } from 'react-i18next';
 import MiniArtistCard from '../components/MiniArtistCard';
 import { useQueueStore } from '../queueStore';
+import { buildStreamUrl } from '../utils/streamUrl';
 import MiniSongCard from '../components/MiniSongCard';
 
 type SongSortField = 'Title' | 'SongNumber' | 'AlbumId' | 'PlayedCount' | 'Duration' | 'LastPlayedAt' | 'CalculatedRating';
@@ -141,7 +142,8 @@ export default function AlbumDetailView() {
     // Transform API Song objects to Queue Song objects
     const queueSongs = songs.map(song => ({
       ...song,
-      url: song.streamUrl  // Map streamUrl to url for queue compatibility
+      // The contract derives the stream path from the id; no credential in it.
+      url: buildStreamUrl(song.id),
     }));
     
     setQueue(queueSongs);

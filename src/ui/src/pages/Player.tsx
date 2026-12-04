@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Box,
@@ -32,14 +32,14 @@ import { useTranslation } from 'react-i18next';
 import api from '../api';
 import { RepeatMode, Song, useQueueStore } from '../queueStore';
 import { debugError } from '../debug';
-import { useScrobble } from '../hooks/useScrobble';
+import { usePlayReporting } from '../hooks/usePlayReporting';
 import { useMediaSession } from '../hooks/useMediaSession';
 import { EQ_BANDS, useEqualizer } from '../hooks/useEqualizer';
 import { usePlaybackBridge } from '../hooks/usePlaybackBridge';
 import { usePlaybackErrorRecovery } from '../hooks/usePlaybackErrorRecovery';
 import { useTrayUpdate } from '../hooks/useTrayUpdate';
 import { DRAWER_WIDTH } from '../components/Sidebar';
-import { withStreamAuth } from '../utils/streamUrl';
+
 
 const PROGRESS_UPDATE_INTERVAL_MS = 250;
 const PREVIOUS_RESTART_THRESHOLD_SECONDS = 3;
@@ -89,12 +89,13 @@ export default function Player({ sidebarOpen = true }: PlayerProps) {
   const currentAlbum = currentSong && typeof currentSong.album === 'object' ? currentSong.album : null;
   const currentArtist = currentSong && typeof currentSong.artist === 'object' ? currentSong.artist : null;
 
-  // Changing an active audio source restarts it. Pick up renewed credentials at the next track.
-  const streamUrl = currentSong?.url;
-  const src = useMemo(() => withStreamAuth(streamUrl), [streamUrl]);
+  // The queue holds the relay's stream reference for the track; the shell
+  // attaches the credential when it proxies the request, so the URL the element
+  // loads never contains one and a renewed credential needs no reload.
+  const src = currentSong?.url;
 
   const { eqGains, setEqGains } = useEqualizer({ audioRef, src });
-  useScrobble({ audioRef, progressRef });
+  usePlayReporting({ audioRef, progressRef });
   useTrayUpdate({ currentSong, playing });
 
   const showError = useCallback((messageKey: string) => setSnackbar(messageKey), []);

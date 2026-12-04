@@ -7,10 +7,21 @@
  * `api/openapi/v1/openapi.json`.
  */
 
-import { melodeeDelete, melodeeGet, melodeePost, melodeePut } from './http';
+import { melodeeDelete, melodeeGet, melodeePost, melodeePut, melodeeRequest } from './http';
 import { MELODEE_ROUTES as R } from './routes';
 import type {
   WireArtistDetail,
+  WireMqlExecuteRequest,
+  WireMqlValidateRequest,
+  WirePlayRequest,
+  WirePlaylistCreate,
+  WirePlaylistEntryCreate,
+  WirePlaylistEntryMove,
+  WirePlaylistImport,
+  WirePlaylistReorder,
+  WirePlaylistUpdate,
+  WireRatingUpdate,
+  WireShareCreate,
   WireArtistPage,
   WireAutoplayPage,
   WireCapabilities,
@@ -44,14 +55,6 @@ import type {
   WireTrackPage,
 } from './wire';
 
-/** `POST /api/v1/shares` request body. */
-export interface ShareCreateInput {
-  targetKind: 'playlist' | 'release' | 'track';
-  targetId: string;
-  expiresInDays?: number;
-  maxUses?: number;
-}
-
 /** A URL-encoded query string from defined values only. */
 function qs(params: object): string {
   const search = new URLSearchParams();
@@ -79,7 +82,7 @@ export const melodeeApi = {
   capabilities: () => melodeeGet<WireCapabilities>(R.capabilities()),
 
   /** The signed-in account (display name, capabilities). */
-  principal: (signal?: AbortSignal) => melodeeGet<WirePrincipal>('/auth/principal', signal),
+  principal: (signal?: AbortSignal) => melodeeGet<WirePrincipal>(R.principal(), signal),
 
   // ---- catalog ----
 
@@ -126,28 +129,40 @@ export const melodeeApi = {
   // ---- listener state (rating, like, dislike) ----
 
   listenerState: (trackId: string, signal?: AbortSignal) => melodeeGet<WireTrackListenerState>(R.listenerState(trackId), signal),
-  setRating: (trackId: string, rating: number) => melodeePut<void>(R.rating(trackId), { rating }),
+  setRating: (trackId: string, rating: number) =>
+    melodeePut<void>(R.rating(trackId), { rating } satisfies WireRatingUpdate),
   clearRating: (trackId: string) => melodeeDelete<void>(R.rating(trackId)),
-  setDislike: (trackId: string) => melodeePost<void>(R.dislike(trackId)),
+  /** Dislike is a stored state, so the contract spells it `PUT`, not `POST`. */
+  setDislike: (trackId: string) => melodeePut<void>(R.dislike(trackId)),
   clearDislike: (trackId: string) => melodeeDelete<void>(R.dislike(trackId)),
 
   // ---- playback history ----
 
+  /**
+   * Record one playback event.
+   *
+   * `eventId` is a client-generated idempotency key, so a retry after a dropped
+   * response is acknowledged (`recorded: false`) rather than counted twice. The
+   * server applies the play policy and answers with its qualification; a short
+   * audition is recorded and reported as not qualified, which is not an error.
+   */
   reportPlay: (input: {
     trackId: string;
-    playSessionId: string;
-    startedAtMillis?: number;
-    durationMillis?: number;
-    completed?: boolean;
-    skipped?: boolean;
-    sourceContext?: 'native' | 'subsonic' | 'jellyfin' | 'meloamp';
-  }) =>
-    melodeePost<WirePlayResult>(R.plays(), {
-      eventId: newIdempotencyKey(),
-      startedAtMillis: Date.now(),
-      sourceContext: 'meloamp',
-      ...input,
-    }),
+    playedMs: number;
+    completion: WirePlayRequest['completion'];
+    eventId?: string;
+    occurredAtMillis?: number;
+  }) => {
+    const { trackId, playedMs, completion, eventId, occurredAtMillis } = input;
+    const body: WirePlayRequest = {
+      eventId: eventId ?? newIdempotencyKey(),
+      trackId,
+      playedMs: Math.max(0, Math.round(playedMs)),
+      completion,
+      occurredAtMillis: occurredAtMillis ?? Date.now(),
+    };
+    return melodeePost<WirePlayResult>(R.plays(), body);
+  },
 
   history: (
     params: PageParams & { fromMillis?: number; toMillis?: number } = {},
@@ -164,73 +179,75 @@ export const melodeeApi = {
   // ---- playlists ----
 
   playlists: (params: PageParams = {}, signal?: AbortSignal) => melodeeGet<WirePlaylistPage>(R.playlists() + qs(params), signal),
-  createPlaylist: (input: {
-    title: string;
-    kind: 'static' | 'dynamic' | 'concert';
-    description?: string | null;
-    visibility?: 'private' | 'public';
-    mqlQuery?: string;
-  }) => melodeePost<WirePlaylist>(R.playlists(), input),
+  createPlaylist: (input: WirePlaylistCreate) => melodeePost<WirePlaylist>(R.playlists(), input),
   playlist: (playlistId: string, params: PageParams = {}, signal?: AbortSignal) =>
-    melodeeGet<WirePlaylistDetail>(`/playlists/${encodeURIComponent(playlistId)}${qs(params)}`, signal),
-  updatePlaylist: (
-    playlistId: string,
-    revision: number,
-    changes: {
-      title?: string;
-      description?: string | null;
-      visibility?: 'private' | 'public';
-      mqlQuery?: string;
-    },
-  ) => melodeePut<WirePlaylist>(R.playlist(playlistId), { revision, ...changes }),
+    melodeeGet<WirePlaylistDetail>(R.playlist(playlistId) + qs(params), signal),
+  updatePlaylist: (playlistId: string, revision: number, changes: Omit<WirePlaylistUpdate, 'revision'>) =>
+    melodeePut<WirePlaylist>(R.playlist(playlistId), { revision, ...changes } satisfies WirePlaylistUpdate),
   deletePlaylist: (playlistId: string, revision: number) =>
     melodeeDelete<void>(`${R.playlist(playlistId)}${qs({ revision })}`),
   addPlaylistEntry: (
     playlistId: string,
     revision: number,
     trackId: string,
-    options: { position?: number; section?: string; note?: string } = {},
-  ) => melodeePost<WirePlaylistAddedEntry>(R.playlistEntries(playlistId), { revision, trackId, ...options }),
+    options: Omit<WirePlaylistEntryCreate, 'revision' | 'trackId'> = {},
+  ) =>
+    melodeePost<WirePlaylistAddedEntry>(
+      R.playlistEntries(playlistId),
+      { revision, trackId, ...options } satisfies WirePlaylistEntryCreate,
+    ),
   movePlaylistEntry: (
     playlistId: string,
     entryId: string,
     revision: number,
     position: number,
-    options: { section?: string | null; note?: string | null } = {},
-  ) => melodeePut<WirePlaylistRevision>(R.playlistEntry(playlistId, entryId), { revision, position, ...options }),
+    options: Omit<WirePlaylistEntryMove, 'revision' | 'position'> = {},
+  ) =>
+    melodeePut<WirePlaylistRevision>(
+      R.playlistEntry(playlistId, entryId),
+      { revision, position, ...options } satisfies WirePlaylistEntryMove,
+    ),
   removePlaylistEntry: (playlistId: string, entryId: string, revision: number) =>
     melodeeDelete<WirePlaylistRevision>(`${R.playlistEntry(playlistId, entryId)}${qs({ revision })}`),
   reorderPlaylist: (playlistId: string, revision: number, entryIds: string[]) =>
-    melodeePut<WirePlaylistRevision>(R.playlistOrder(playlistId), { revision, entryIds }),
+    melodeePut<WirePlaylistRevision>(
+      R.playlistOrder(playlistId),
+      { revision, entryIds } satisfies WirePlaylistReorder,
+    ),
   exportPlaylist: (playlistId: string, signal?: AbortSignal) =>
     melodeeGet<WirePlaylistExport>(R.playlistExport(playlistId), signal),
-  importPlaylist: (input: {
-    mode: 'replace' | 'append';
-    idempotencyKey: string;
-    playlistId?: string;
-    revision?: number;
-    playlist?: { title: string; kind: 'static' | 'dynamic' | 'concert'; description?: string | null };
-    entries: { trackId: string; section?: string; note?: string }[];
-  }) => melodeePost<WirePlaylistImportResult>(R.playlistImport(), input),
+  importPlaylist: (input: WirePlaylistImport) =>
+    melodeePost<WirePlaylistImportResult>(R.playlistImport(), input),
 
   // ---- MQL (dynamic playlists) ----
 
   mqlFields: (signal?: AbortSignal) => melodeeGet<WireMqlRegistry>(R.mqlFields(), signal),
-  mqlValidate: (query: string) => melodeePost<WireMqlValidation>(R.mqlValidate(), { query }),
-  mqlExecute: (query: string, params: PageParams = {}) =>
-    melodeePost<WireMqlExecution>(R.mqlExecute(), { query, ...params }),
+  mqlValidate: (query: string) =>
+    melodeePost<WireMqlValidation>(R.mqlValidate(), { query } satisfies WireMqlValidateRequest),
+  mqlExecute: (query: string, params: { limit?: number; cursor?: string } = {}) =>
+    melodeePost<WireMqlExecution>(R.mqlExecute(), { query, ...params } satisfies WireMqlExecuteRequest),
 
   // ---- shares ----
 
   shares: (limit = 50, signal?: AbortSignal) => melodeeGet<WireShareList>(R.shares() + qs({ limit }), signal),
-  createShare: (input: ShareCreateInput) => melodeePost<WireShareCreated>(R.shares(), input),
+  createShare: (input: WireShareCreate) => melodeePost<WireShareCreated>(R.shares(), input),
   revokeShare: (shareId: string) => melodeeDelete<void>(R.share(shareId)),
   publicShare: (token: string, signal?: AbortSignal) => melodeeGet<WireShareRecipientView>(R.publicShare(token), signal),
 
   // ---- notifications ----
 
   notifications: (params: { limit?: number; unreadOnly?: boolean } = {}, signal?: AbortSignal) =>
-    melodeeGet<WireNotificationInbox>(`/notifications${qs(params)}`, signal),
+    melodeeGet<WireNotificationInbox>(R.notifications() + qs(params), signal),
   markNotificationRead: (notificationId: string) => melodeePut<Record<string, never>>(R.notificationRead(notificationId), {}),
   markAllNotificationsRead: () => melodeePut<WireNotificationMarked>(R.notificationsReadAll(), {}),
+
+  /**
+   * Revoke the credential in use (`DELETE /auth/automation-tokens/self`).
+   *
+   * This is the only `/auth/*` route a device credential may call besides
+   * `principal`, and it is how sign-out really ends the session server-side
+   * instead of merely forgetting a token. A 404 means it is already gone.
+   */
+  revokeCurrentCredential: (signal?: AbortSignal) =>
+    melodeeRequest<void>(R.automationCredentialSelf(), { method: 'DELETE', signal }),
 };

@@ -7,7 +7,8 @@ export const EQ_BANDS = [60, 170, 350, 1000, 3500, 10000] as const;
 
 interface UseEqualizerDeps {
   audioRef: MutableRefObject<HTMLAudioElement | null>;
-  src: string;
+  /** The element's current source; the graph is rebuilt when it changes. */
+  src: string | undefined;
 }
 
 const clampGain = (value: number): number => Math.min(12, Math.max(-12, value));

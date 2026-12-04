@@ -2,14 +2,15 @@
  * The renderer's single door to the Melodee API.
  *
  * Requests go to the same-origin loopback relay (`/relay/api/v1`), which
- * forwards them to the configured Melodee server with the bearer credential the
- * renderer handed over. That indirection is what makes three things possible at
- * once: the API stays same-origin (it answers no cross-origin request), audio can
- * be authenticated (an `<audio>` element cannot send headers), and no credential
- * ever appears in a URL.
+ * forwards them to the configured Melodee server. That one indirection is what
+ * makes three things possible at once: the API stays same-origin (Melodee
+ * answers no cross-origin request), audio can be authenticated (an `<audio>`
+ * element cannot send headers), and no credential ever appears in a URL.
+ *
+ * Everything here is plain `fetch` — no axios, no legacy transport, no
+ * `BaseController`-style retry — because there is exactly one thing to get
+ * right: attach the bearer, honour the envelope, and fail into one error type.
  */
-
-import api from '../api';
 
 import { RELAY_API_BASE, RELAY_SESSION_PATH } from './relay';
 import { getAccessToken, getExpiresAtMillis } from './session';
@@ -17,6 +18,13 @@ import type { WireApiError } from './wire';
 
 /** The relay answers immediately; a slow answer means it is not there. */
 const RELAY_TIMEOUT_MS = 5000;
+
+/**
+ * Refuse absurdly large JSON bodies. A paged Melodee response is a few
+ * kilobytes; a runaway or misrouted response should fail rather than pin the
+ * renderer's memory.
+ */
+const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 
 /** A Melodee (or relay) failure with the server's machine-readable code. */
 export class MelodeeApiError extends Error {
@@ -32,10 +40,10 @@ export class MelodeeApiError extends Error {
 
   /** True when the caller should ask the user to sign in again. */
   get requiresSignIn(): boolean {
-    return this.status === 401 || this.status === 403;
+    return this.status === 401 || (this.status === 403 && !this.isRelayFailure);
   }
 
-  /** True when the relay itself could not reach the server. */
+  /** True when the relay itself refused or could not reach the server. */
   get isRelayFailure(): boolean {
     return this.code.startsWith('relay_');
   }
@@ -53,28 +61,28 @@ export interface RequestOptions {
 let relaySync: Promise<void> = Promise.resolve();
 
 /**
- * Hand the current credential to the relay.
+ * Hand the current credential to the relay, or withdraw it.
  *
  * Called after sign-in, at start-up and whenever the session changes, so media
  * requests issued by `<audio>` (which cannot carry a header) are authenticated.
+ * Failures are logged, not thrown: the API calls themselves report a dead relay
+ * with a precise code, and a relay that cannot be told about the credential is
+ * not worth a second error.
  */
 export function syncSessionToRelay(): Promise<void> {
   relaySync = relaySync.then(async () => {
     const token = getAccessToken();
+    const init: RequestInit = { method: token ? 'PUT' : 'DELETE' };
+    if (token) {
+      init.headers = { 'content-type': 'application/json' };
+      init.body = JSON.stringify({ accessToken: token, expiresAtMillis: getExpiresAtMillis() });
+    }
     try {
-      if (!token) {
-        await api.request({ method: 'DELETE', url: RELAY_SESSION_PATH, baseURL: '', timeout: RELAY_TIMEOUT_MS });
-        return;
-      }
-      const expiresAtMillis = getExpiresAtMillis();
-      const response = await api.request<{ ok?: boolean }>({
-        method: 'PUT',
-        url: RELAY_SESSION_PATH,
-        data: { accessToken: token, expiresAtMillis },
-        baseURL: '',
-        timeout: RELAY_TIMEOUT_MS,
+      const response = await fetch(RELAY_SESSION_PATH, {
+        ...init,
+        signal: AbortSignal.timeout ? AbortSignal.timeout(RELAY_TIMEOUT_MS) : undefined,
       });
-      if (response.status >= 400) {
+      if (!response.ok) {
         console.error(`[melodee] relay refused the session credential (${response.status})`);
       }
     } catch (error) {
@@ -82,6 +90,18 @@ export function syncSessionToRelay(): Promise<void> {
     }
   });
   return relaySync;
+}
+
+/** Which relay target the renderer expects; used by the setup screen. */
+export async function readRelaySessionState(): Promise<{ hasCredential: boolean }> {
+  try {
+    const response = await fetch(RELAY_SESSION_PATH, { method: 'GET' });
+    if (!response.ok) return { hasCredential: false };
+    const body = (await response.json()) as { hasCredential?: boolean };
+    return { hasCredential: Boolean(body?.hasCredential) };
+  } catch {
+    return { hasCredential: false };
+  }
 }
 
 async function parseError(response: Response): Promise<MelodeeApiError> {
@@ -121,12 +141,24 @@ export async function melodeeRequest<T>(path: string, options: RequestOptions = 
 
   if (!response.ok) throw await parseError(response);
   if (response.status === 204) return undefined as T;
+
+  const declared = Number(response.headers.get('content-length') ?? '0');
+  if (declared > MAX_RESPONSE_BYTES) {
+    throw new MelodeeApiError('response_too_large', 'The Melodee server answered with an oversized body.', response.status);
+  }
   const text = await response.text();
+  if (text.length > MAX_RESPONSE_BYTES) {
+    throw new MelodeeApiError('response_too_large', 'The Melodee server answered with an oversized body.', response.status);
+  }
   if (!text) return undefined as T;
   try {
     return JSON.parse(text) as T;
   } catch {
-    throw new MelodeeApiError('invalid_response', 'The Melodee server answered with a body that is not JSON.', response.status);
+    throw new MelodeeApiError(
+      'invalid_response',
+      'The Melodee server answered with a body that is not JSON.',
+      response.status,
+    );
   }
 }
 
@@ -147,10 +179,15 @@ export function streamUrlFor(trackId: string): string {
   return `${RELAY_API_BASE}/tracks/${encodeURIComponent(trackId)}/stream`;
 }
 
-/** Absolute artwork URL for a catalog artwork revision (public, cacheable). */
+/**
+ * Same-origin artwork URL.
+ *
+ * The contract hands out artwork as an API path (`/api/v1/artworks/{id}/{rev}/{size}`)
+ * — re-pointed at the relay here so it stays same-origin. Artwork routes are
+ * public, so an `<img>` needs no credential.
+ */
 export function artworkUrlFor(artworkPath: string | null | undefined): string | null {
   if (!artworkPath) return null;
-  // The API returns artwork paths that already include the /api/v1 prefix.
   if (artworkPath.startsWith('/api/v1/')) return `/relay${artworkPath}`;
   return artworkPath;
 }

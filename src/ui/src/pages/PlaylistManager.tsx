@@ -26,6 +26,11 @@ import { getErrorMessage } from '../utils/errors';
 import { M3uEntry, parseM3u } from '../utils/m3u';
 import { stripStreamAuth } from '../utils/streamUrl';
 import { matchPlaylistEntries } from '../playlistImport';
+import { melodeeApi, newIdempotencyKey } from '../melodee/api';
+import { debugLog } from '../debug';
+
+// The contract accepts at most 9999 entries in one import document.
+const MAX_IMPORT_ENTRIES = 9999;
 
 export default function PlaylistManager() {
   const navigate = useNavigate();
@@ -111,24 +116,24 @@ export default function PlaylistManager() {
 
     setIsCreating(true);
     try {
-      const response = await api.post('/playlists', {
-        name: newPlaylistName.trim(),
-        comment: newPlaylistDescription.trim(),
-        isPublic: newPlaylistPublic,
-        songIds: []
+      // Melodee publishes no playlist cover upload: a cover is a server-side
+      // revision (`coverRevision`/`coverETag`), so a chosen file cannot be sent.
+      if (selectedImage) debugLog('PlaylistManager', 'playlist covers are server-side; the chosen file was not uploaded');
+
+      // A new empty playlist goes through the same contract call as an import:
+      // `mode: create` makes the playlist and its entries in one idempotent step.
+      const created = await melodeeApi.importPlaylist({
+        mode: 'create',
+        idempotencyKey: newIdempotencyKey(),
+        playlist: {
+          title: newPlaylistName.trim(),
+          kind: 'static',
+          description: newPlaylistDescription.trim() || undefined,
+          visibility: newPlaylistPublic ? 'public' : 'private',
+        },
+        entries: [],
       });
-
-      const responseData = response.data as { data?: { id?: string }; id?: string };
-      const playlistId = responseData?.data?.id || responseData?.id;
-
-      // Upload image if selected
-      if (selectedImage && playlistId) {
-        const formData = new FormData();
-        formData.append('file', selectedImage);
-        await api.post(`/playlists/${playlistId}/image`, formData, {
-          headers: { 'Content-Type': 'multipart/form-data' }
-        });
-      }
+      const playlistId = created.playlistId;
 
       setSnackbar({ open: true, message: t('playlist.createSuccess', { name: newPlaylistName }), severity: 'success' });
       handleCloseCreateDialog();
@@ -178,23 +183,40 @@ export default function PlaylistManager() {
       const content = await importFile.text();
       const entries = parseM3u(content);
       if (!entries.length) throw new Error(t('playlist.invalidM3UFile'));
-      const { songIds, unmatched } = await matchPlaylistEntries(entries);
-      if (!songIds.length) {
+      const { trackIds, unmatched } = await matchPlaylistEntries(entries);
+      if (!trackIds.length) {
         setImportSummary({ total: entries.length, matched: 0, unmatched, created: false });
         return;
       }
       const playlistName = importFile.name.replace(/\.m3u8?$/i, '');
-      await api.post('/playlists', {
-        name: playlistName,
-        comment: t('playlist.importedFrom', { name: importFile.name }),
-        isPublic: false,
-        songIds,
+      // The contract publishes one idempotent import for exactly this: the
+      // playlist and all of its entries are written together, keyed by the
+      // idempotency key, so a retry of the same file cannot double the entries.
+      const importable = trackIds.slice(0, MAX_IMPORT_ENTRIES);
+      const created = await melodeeApi.importPlaylist({
+        mode: 'create',
+        idempotencyKey: newIdempotencyKey(),
+        playlist: {
+          title: playlistName,
+          kind: 'static',
+          description: t('playlist.importedFrom', { name: importFile.name }),
+          visibility: 'private',
+        },
+        entries: importable.map((trackId) => ({ trackId })),
       });
-      setImportSummary({ total: entries.length, matched: songIds.length, unmatched, created: true });
+      const unmatchedTogether = unmatched.concat(
+        trackIds.slice(MAX_IMPORT_ENTRIES).map((trackId) => ({ title: trackId, songId: trackId }) as M3uEntry),
+      );
+      setImportSummary({
+        total: entries.length,
+        matched: Number(created.entriesWritten),
+        unmatched: unmatchedTogether,
+        created: true,
+      });
       setSnackbar({ 
         open: true, 
-        message: t('playlist.importSuccess', { matched: songIds.length, total: entries.length }),
-        severity: unmatched.length ? 'warning' : 'success',
+        message: t('playlist.importSuccess', { matched: Number(created.entriesWritten), total: entries.length }),
+        severity: unmatchedTogether.length ? 'warning' : 'success',
       });
       await fetchPlaylists();
     } catch (error) {

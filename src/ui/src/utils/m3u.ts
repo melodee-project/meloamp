@@ -1,3 +1,17 @@
+/**
+ * M3U / M3U8 read and write.
+ *
+ * Exports carry the library id of every track (`#MELOAMP-SONG-ID`) alongside its
+ * stream reference, because a reference is derived and may outlive nothing while
+ * an id keeps working after the server moves: an exported playlist must still be
+ * importable. References are written credential-free (see `utils/streamUrl`); the
+ * legacy `meloamp:song:<id>` reference form is still parsed, so older exports of
+ * MeloAmp's own playlists keep importing.
+ */
+
+import { Song } from '../apiModels';
+import { buildStreamUrl } from './streamUrl';
+
 export interface M3uEntry {
   reference: string;
   songId?: string;
@@ -31,7 +45,7 @@ export function serializeM3u(name: string, songs: Song[]): string {
     lines.push(`#EXTINF:${Math.round((song.durationMs || 0) / 1000)},${lineText(label)}`);
     if (song.album?.name) lines.push(`#EXTALB:${lineText(song.album.name)}`);
     lines.push(`#MELOAMP-SONG-ID:${lineText(song.id)}`);
-    lines.push(song.streamUrl ? stripStreamAuth(song.streamUrl) : `meloamp:song:${song.id}`);
+    lines.push(buildStreamUrl(song.id));
   }
   return lines.join('\n');
 }
@@ -74,6 +88,4 @@ export function parseM3u(content: string): M3uEntry[] {
   }
   return entries;
 }
-import { Song } from '../apiModels';
-import { stripStreamAuth } from './streamUrl';
 

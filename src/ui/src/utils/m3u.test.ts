@@ -13,7 +13,7 @@ test('exports valid M3U and round-trips IDs, metadata and repeated tracks withou
 test('exports IDs and titles for tracks without a stream, artist, album or duration', () => {
   const song = createMockSong({ streamUrl: '', artist: null, album: null, durationMs: 0 });
   const content = serializeM3u('Mix', [song]);
-  expect(content).toContain('meloamp:song:song-1');
+  expect(content).toContain('#MELOAMP-SONG-ID:song-1');
   expect(parseM3u(content)[0]).toMatchObject({ title: 'Test Song', songId: song.id });
 });
 

@@ -1,61 +1,126 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { melodeeApi } from './melodee/api';
+import { MelodeeApiError } from './melodee/http';
 import { matchPlaylistEntries } from './playlistImport';
-import { setupApiMock, cleanupApiMock, getMockApi } from './test/apiMock';
-import { createMockSong } from './test/testUtils';
+import { M3uEntry } from './utils/m3u';
+
+vi.mock('./melodee/api', () => ({
+  melodeeApi: { track: vi.fn(), search: vi.fn() },
+}));
+
+const track = (id: string, title: string) => ({ id, title, favorite: false });
+
+const detail = (id: string, title: string, artists: string[], albums: string[]) => ({
+  ...track(id, title),
+  credits: artists.map((artistName, position) => ({ artistId: `artist-${position}`, artistName, role: 'performer', position })),
+  memberships: albums.map((releaseTitle, position) => ({
+    id: `membership-${position}`,
+    releaseId: `release-${position}`,
+    releaseTitle,
+    releaseKind: 'album',
+    discNumber: 1,
+    position: position + 1,
+    isAddition: false,
+  })),
+  membershipTotal: albums.length,
+  membershipsTruncated: false,
+  revision: 1,
+  genres: [],
+});
+
+const searchResult = (tracks: ReturnType<typeof track>[], nextCursor: string | null = null) => ({
+  artists: [],
+  releases: [],
+  tracks,
+  nextCursors: { artists: null, releases: null, tracks: nextCursor },
+});
+
+const entry = (partial: Partial<M3uEntry>): M3uEntry => ({ reference: partial.reference ?? 'ref', ...partial });
+
+const notFound = () => new MelodeeApiError('not_found', 'Not found', 404);
+
+const mockedTrack = vi.mocked(melodeeApi.track);
+const mockedSearch = vi.mocked(melodeeApi.search);
 
 beforeEach(() => {
-  setupApiMock();
-  getMockApi().reset();
-});
-afterEach(() => cleanupApiMock());
-
-test('resolves IDs without fetching stream URLs and preserves repeated entries', async () => {
-  getMockApi().onGet('/songs/s1').reply(200, { data: createMockSong({ id: 's1' }) });
-  const entry = { reference: 'https://external.invalid/stream', songId: 's1' };
-  expect(await matchPlaylistEntries([entry, entry])).toEqual({ songIds: ['s1', 's1'], unmatched: [] });
-  expect(getMockApi().history.get).toHaveLength(1);
+  vi.clearAllMocks();
+  mockedSearch.mockResolvedValue(searchResult([]));
+  mockedTrack.mockRejectedValue(notFound());
 });
 
-test('falls back from a missing ID to normalized artist/title/album matching', async () => {
-  const mock = getMockApi();
-  mock.onGet('/songs/old').reply(404);
-  mock.onPost('/search').reply(200, { data: {
-    totalSongs: 2,
-    songs: [createMockSong({ id: 'wrong', title: 'Title' }), createMockSong({ id: 'right', title: ' Title ', artist: { name: 'Artist' }, album: { name: 'Album' } })],
-  } });
-  const result = await matchPlaylistEntries([{ reference: '/old', songId: 'old', title: 'TITLE', artist: 'artist', album: 'album' }]);
-  expect(result.songIds).toEqual(['right']);
-});
-
-test('paginates search results and ignores ambiguous recordings', async () => {
-  const mock = getMockApi();
-  mock.onPost('/search').reply(config => {
-    const { songPage } = JSON.parse(config.data);
-    return [200, {
-      totalSongs: 101,
-      songs: songPage === 1
-        ? Array.from({ length: 100 }, (_, i) => createMockSong({ id: `other-${i}`, title: `Other ${i}` }))
-        : [createMockSong({ id: 'found', title: 'Wanted' })],
-    }];
+describe('matchPlaylistEntries', () => {
+  it('accepts an id the library still has', async () => {
+    mockedTrack.mockResolvedValue(detail('t1', 'Anthem', ['Singer'], ['Album']) as never);
+    await expect(matchPlaylistEntries([entry({ songId: 't1', title: 'Anthem' })])).resolves.toEqual({
+      trackIds: ['t1'],
+      unmatched: [],
+    });
+    expect(mockedSearch).not.toHaveBeenCalled();
   });
-  expect((await matchPlaylistEntries([{ reference: 'file', title: 'Wanted' }])).songIds).toEqual(['found']);
-  expect(mock.history.post).toHaveLength(2);
-  mock.onPost('/search').reply(200, { songs: [createMockSong({ id: 'a' }), createMockSong({ id: 'b' })] });
-  const ambiguous = { reference: 'file', title: 'Test Song' };
-  expect((await matchPlaylistEntries([ambiguous])).unmatched).toEqual([ambiguous]);
-});
 
-test('reports missing references and mismatched IDs without choosing arbitrary songs', async () => {
-  const mock = getMockApi();
-  mock.onGet('/songs/missing').reply(200, createMockSong());
-  mock.onPost('/search').reply(200, { songs: [] });
-  const entries = [{ reference: 'file' }, { reference: 'missing', songId: 'missing' }, { reference: 'file', title: 'Missing' }];
-  expect(await matchPlaylistEntries(entries)).toEqual({ songIds: [], unmatched: entries });
-});
+  it('falls back to metadata when the id is stale', async () => {
+    mockedSearch.mockResolvedValue(searchResult([track('t2', 'Anthem')]));
+    await expect(matchPlaylistEntries([entry({ songId: 'gone', title: 'Anthem' })])).resolves.toEqual({
+      trackIds: ['t2'],
+      unmatched: [],
+    });
+  });
 
-test('propagates server failures instead of treating them as unmatched songs', async () => {
-  const mock = getMockApi();
-  mock.onGet('/songs/s1').reply(500);
-  await expect(matchPlaylistEntries([{ reference: 'file', songId: 's1' }])).rejects.toThrow();
-  mock.onPost('/search').networkError();
-  await expect(matchPlaylistEntries([{ reference: 'file', title: 'Title' }])).rejects.toThrow();
+  it('confirms the artist on the track detail instead of trusting the search row', async () => {
+    mockedSearch.mockResolvedValue(searchResult([track('t1', 'Anthem')]));
+    mockedTrack.mockResolvedValue(detail('t1', 'Anthem', ['Someone Else'], ['Album']) as never);
+    await expect(matchPlaylistEntries([entry({ title: 'Anthem', artist: 'Our Artist' })])).resolves.toEqual({
+      trackIds: [],
+      unmatched: [entry({ title: 'Anthem', artist: 'Our Artist' })],
+    });
+    expect(mockedTrack).toHaveBeenCalledWith('t1');
+  });
+
+  it('matches an artist case- and whitespace-insensitively', async () => {
+    mockedSearch.mockResolvedValue(searchResult([track('t1', 'Anthem')]));
+    mockedTrack.mockResolvedValue(detail('t1', 'Anthem', ['Our   Artist'], ['Our Album']) as never);
+    await expect(matchPlaylistEntries([entry({ title: 'anthem', artist: 'OUR artist', album: ' our  album ' })])).resolves.toEqual({
+      trackIds: ['t1'],
+      unmatched: [],
+    });
+  });
+
+  it('rejects ambiguous metadata rather than guessing', async () => {
+    mockedSearch.mockResolvedValue(searchResult([track('t1', 'Anthem'), track('t2', 'Anthem')]));
+    mockedTrack.mockImplementation(async (id: string) => detail(id, 'Anthem', ['Our Artist'], ['Our Album']) as never);
+    await expect(matchPlaylistEntries([entry({ title: 'Anthem' })])).resolves.toEqual({
+      trackIds: [],
+      unmatched: [entry({ title: 'Anthem' })],
+    });
+  });
+
+  it('follows the track cursor before giving up', async () => {
+    mockedSearch
+      .mockResolvedValueOnce(searchResult([track('other', 'Other')], 'cursor-2'))
+      .mockResolvedValueOnce(searchResult([track('t9', 'Anthem')]));
+    await expect(matchPlaylistEntries([entry({ title: 'Anthem' })])).resolves.toEqual({
+      trackIds: ['t9'],
+      unmatched: [],
+    });
+    expect(mockedSearch).toHaveBeenNthCalledWith(2, 'Anthem', 'track', { limit: 100, cursor: 'cursor-2' });
+  });
+
+  it('keeps file order and repeated entries, and reports what it could not match', async () => {
+    mockedTrack.mockResolvedValue(detail('t1', 'Anthem', ['A'], ['B']) as never);
+    mockedSearch.mockResolvedValue(searchResult([track('t2', 'Other Title')]));
+    const entries = [
+      entry({ songId: 't1', title: 'Anthem' }),
+      entry({ title: 'Missing' }),
+      entry({ songId: 't1', title: 'Anthem' }),
+    ];
+    const result = await matchPlaylistEntries(entries);
+    expect(result.trackIds).toEqual(['t1', 't1']);
+    expect(result.unmatched).toEqual([entry({ title: 'Missing' })]);
+  });
+
+  it('propagates a server failure instead of silently skipping the entry', async () => {
+    mockedSearch.mockRejectedValue(new MelodeeApiError('internal_error', 'Server error', 500));
+    await expect(matchPlaylistEntries([entry({ title: 'Anthem' })])).rejects.toMatchObject({ status: 500 });
+  });
 });

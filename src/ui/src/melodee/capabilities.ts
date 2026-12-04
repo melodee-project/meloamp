@@ -1,44 +1,92 @@
 /**
- * What `GET /api/v1/capabilities` answers — the contract discovery document.
+ * What `GET /api/v1/capabilities` answers — the server's own descriptor.
  *
- * MeloAmp uses two facts from it: which schema the server speaks (`apiVersion`)
- * and how devices are supposed to authenticate (`authentication.deviceAuthorization`).
- * Field names and optionality follow `api/openapi/v1/openapi.json` exactly; the
- * server marks everything optional because a capability document is additive, so
- * nothing here may be assumed present except what the probe checks.
+ * Field names, optionality and value domains are exactly the `Capabilities`
+ * schema in `contracts/openapi/v1/openapi.json`. Everything is required by the
+ * contract, but a capability document is additive, so the client still reads
+ * each field defensively and never assumes a future server keeps a field.
+ *
+ * MeloAmp uses it as the reachability/sanity probe and for three operational
+ * facts it must obey:
+ *   - `maxPageSize` — page requests larger than this are rejected (400);
+ *   - `playMinimumPlayedMs` / `playMinimumFractionBasisPoints` — the play policy
+ *     that decides whether a `POST /plays` event is recorded at all, so the
+ *     player can report on a boundary the server agrees with;
+ *   - `authentication` — the mechanisms accepted for protected routes. A device
+ *     grant yields a bearer, so `bearer` must be listed.
+ *
+ * Note what is *not* here: the device-flow parameters (user code, verification
+ * URI, polling interval) come from `POST /auth/device/code` itself, and no
+ * capability advertises them.
  */
-export interface WireDeviceAuthorizationCapability {
-  /** Whether this server implements the OAuth 2.0 Device Authorization Grant. */
-  supported?: boolean;
-  /** Grant endpoint, relay-relative (the relay rewrites it onto its own host). */
-  deviceAuthorizationEndpoint?: string;
-  tokenEndpoint?: string;
-  /** Where the user types the code; the relay rewrites it to the real server. */
-  verificationUri?: string;
-  /** Supported scopes, e.g. `catalog.read`, `playback.report`. */
-  scopes?: string[];
-  /** Polling guidance in seconds. */
-  intervalSeconds?: number;
-  lifetimeSeconds?: number;
-  userCodeFormat?: string;
-}
 
-export interface WireAuthenticationCapability {
-  deviceAuthorization?: WireDeviceAuthorizationCapability;
-}
-
+/**
+ * The contract marks every member required, so this type does too; readers
+ * still check defensively, because a document written by a future or non-Melodee
+ * proxy is exactly the case the probe exists to survive.
+ */
+/** @schema Capabilities */
 export interface WireCapabilities {
-  /** Schema family this server speaks, e.g. `"v1"`. */
-  apiVersion?: string;
-  authentication?: WireAuthenticationCapability;
-  playback?: {
-    gapless?: boolean;
-    replayGain?: boolean;
-  };
-  search?: Record<string, unknown>;
-  library?: {
-    artistLookup?: boolean;
-  };
-  ingestion?: Record<string, unknown>;
-  radio?: Record<string, unknown>;
+  /** Native API major version; the API this client speaks is `v1`. */
+  apiVersion: string;
+  /** Server software version (display only — never a compatibility claim). */
+  serverVersion: string;
+  /** Mechanisms accepted for protected routes, e.g. `["bearer", "cookie"]`. */
+  authentication: string[];
+  /** Largest `limit` the server accepts on a paged route. */
+  maxPageSize: number;
+  /** Whether `Range` requests on a stream are honoured. */
+  rangeStreaming: boolean;
+  /** Strong stream validator scheme, e.g. `sha256`. */
+  streamValidator: string;
+  /** Revision of the play policy in force. */
+  playPolicyRevision: number;
+  /** Minimum played duration a play event must reach to be recorded. */
+  playMinimumPlayedMs: number;
+  /** Minimum played fraction (basis points, 10000 = 100%) to be recorded. */
+  playMinimumFractionBasisPoints: number;
+}
+
+/** The API family this client implements. */
+export const SUPPORTED_API_VERSION = 'v1';
+
+/** The authentication mechanism a MeloAmp device credential uses. */
+export const REQUIRED_AUTHENTICATION_METHOD = 'bearer';
+
+/** Fallback page size when the server does not report one. */
+export const DEFAULT_MAX_PAGE_SIZE = 25;
+
+/** Whether a capabilities document describes a server this app can talk to. */
+export function isCompatibleCapabilities(capabilities: WireCapabilities | undefined | null): boolean {
+  if (!capabilities || typeof capabilities.apiVersion !== 'string') return false;
+  if (capabilities.apiVersion !== SUPPORTED_API_VERSION) return false;
+  const methods = Array.isArray(capabilities.authentication) ? capabilities.authentication : undefined;
+  // An absent list means an older or foreign document; the probe stays compatible
+  // rather than locking the user out, and the first real call reports the truth.
+  return methods === undefined || methods.includes(REQUIRED_AUTHENTICATION_METHOD);
+}
+
+/** Largest page size the server will accept. */
+export function maxPageSizeOf(capabilities: WireCapabilities | undefined | null): number {
+  const max = capabilities?.maxPageSize;
+  return typeof max === 'number' && max > 0 ? max : DEFAULT_MAX_PAGE_SIZE;
+}
+
+/**
+ * Whether a listen is long enough for the server's play policy to record it.
+ *
+ * Only an optimisation: the server qualifies every event itself, and an event
+ * below the minimum is a successful request that records nothing.
+ */
+export function qualifiesAsPlay(
+  capabilities: WireCapabilities | undefined | null,
+  playedMs: number,
+  totalMs: number | null,
+): boolean {
+  const minimumPlayedMs = capabilities?.playMinimumPlayedMs;
+  if (typeof minimumPlayedMs !== 'number') return true;
+  if (playedMs < minimumPlayedMs) return false;
+  const basisPoints = capabilities?.playMinimumFractionBasisPoints;
+  if (typeof basisPoints !== 'number' || basisPoints <= 0 || !totalMs) return true;
+  return playedMs / totalMs >= basisPoints / 10_000;
 }
