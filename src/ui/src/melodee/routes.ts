@@ -78,5 +78,3 @@ export const MELODEE_ROUTES = {
   notificationRead: (notificationId: string) => `/notifications/${id(notificationId)}/read`,
   notificationsReadAll: () => '/notifications/read-all',
 } as const;
-
-
