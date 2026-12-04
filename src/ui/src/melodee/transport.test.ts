@@ -203,6 +203,16 @@ describe('melodeeRequest', () => {
     expect(error.isRelayFailure).toBe(false);
   });
 
+  it('does not ask for a new sign-in when the credential is only forbidden', async () => {
+    // `/system/stats` is administrator-only: the same credential is accepted by
+    // `/auth/principal` and refused here, so this is authorization, not a dead
+    // grant. Treating it as sign-in-again is what looped the device flow.
+    installRelay({ 'GET /system/stats': () => json(403, { error: { code: 'forbidden', message: 'administrators only' } }) });
+    const error = (await melodeeGet('/system/stats').catch((cause: unknown) => cause)) as MelodeeApiError;
+    expect(error.status).toBe(403);
+    expect(error.requiresSignIn).toBe(false);
+  });
+
   it('labels relay failures so the UI can blame the right thing', async () => {
     installRelay({ 'GET /tracks/t1': () => json(502, { error: { code: 'relay_upstream_unreachable', message: 'down' } }) });
     const error = (await melodeeGet('/tracks/t1').catch((cause: unknown) => cause)) as MelodeeApiError;

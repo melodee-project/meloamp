@@ -23,6 +23,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The setup screen now distinguishes an unreachable server, a non-Melodee
   address, an incompatible API version and an untrusted certificate instead of
   showing one message for all of them.
+- **Approving a device code no longer sends the app straight back to a new
+  code.** The not-yet-migrated pages run through the axios transport, which
+  dropped the device credential on any 403 as well as a 401. Melodee answers 403
+  for a valid credential that lacks an endpoint's role or scope (the dashboard's
+  administrator-only `/system/stats` is the first call after sign-in), so the app
+  signed itself out immediately and requested a fresh device code. Only a 401 now
+  clears the credential; a 403 is reported to the page that asked.
 - Media keys, tray controls, and MPRIS use the preload bridge's payload-only callbacks.
 - Search inputs stay editable on the search page; canceled requests cannot restore stale results or queries.
 - Expired sessions and logout display the login form immediately, including on the dashboard.

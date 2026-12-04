@@ -72,6 +72,21 @@ describe('transport', () => {
     window.removeEventListener(SESSION_CHANGED_EVENT, notified);
   });
 
+  test('a forbidden request keeps the credential and notifies nobody', async () => {
+    // Melodee answers 403 for a valid device grant that lacks the scope or the
+    // account role for an endpoint (`/system/stats` is administrator-only).
+    // That is a denied request, not a lost session: clearing it here is what
+    // sent the gate back to a new device code after every successful sign-in.
+    givenSession();
+    mockApi.onGet('/system/stats').reply(403, { error: { code: 'forbidden', message: 'administrators only' } });
+    const notified = vi.fn();
+    window.addEventListener(SESSION_CHANGED_EVENT, notified);
+    await expect(apiGet('/system/stats')).rejects.toThrow();
+    expect(getJwt()).toBe('device-token');
+    expect(notified).not.toHaveBeenCalled();
+    window.removeEventListener(SESSION_CHANGED_EVENT, notified);
+  });
+
   test('apiRequest forwards the method, body and abort signal', async () => {
     givenSession();
     mockApi.onPut('/tracks/t1/favorite').reply((config) => [200, { trackId: 't1', favorite: true, url: config.url }]);

@@ -46,9 +46,15 @@ export class MelodeeApiError extends Error {
     this.certificate = certificate;
   }
 
-  /** True when the caller should ask the user to sign in again. */
+  /**
+   * True when the caller should ask the user to sign in again.
+   *
+   * Only a 401 means the credential itself was refused. A 403 is a valid
+   * credential without the account or scope for that endpoint, and signing the
+   * user out over it produces a sign-in loop.
+   */
   get requiresSignIn(): boolean {
-    return this.status === 401 || (this.status === 403 && !this.isRelayFailure);
+    return this.status === 401;
   }
 
   /** True when the relay itself refused or could not reach the server. */

@@ -63,15 +63,20 @@ api.interceptors.request.use((config) => {
 });
 
 /**
- * A 401/403 means the device credential is gone (revoked, expired, or the
- * server was replaced). Drop it so the app gate asks for a new sign-in instead
- * of replaying a credential the server has already refused.
+ * A 401 means the device credential is gone (revoked or expired): drop it so the
+ * gate asks for a new sign-in instead of replaying a credential the server has
+ * already refused.
+ *
+ * A 403 must **not** sign the user out. Melodee answers 403 when the credential
+ * is valid but the account or the grant's scopes are not sufficient for that
+ * endpoint (for example `/system/stats` for a device token). Clearing the session
+ * there turns an ordinary "not permitted" into a sign-in loop, and the page that
+ * made the call can report the denied request itself.
  */
 api.interceptors.response.use(
   (response) => response,
   (error: AxiosError) => {
-    const status = error.response?.status;
-    if ((status === 401 || status === 403) && getAccessToken()) clearSession();
+    if (error.response?.status === 401 && getAccessToken()) clearSession();
     return Promise.reject(error);
   },
 );

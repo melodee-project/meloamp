@@ -64,7 +64,11 @@ startSignIn() ──▶ POST /auth/device/code ──▶ userCode + verification
 | `index.ts` | `initMelodee()`: keep the relay's target and bearer in sync |
 
 `../api.ts` is the relay-backed axios transport the not-yet-migrated pages use;
-it attaches the device bearer and drops the session when the server refuses it.
+it attaches the device bearer and drops the session on a **401** only. A 403 is a
+valid credential without the account role or scope for that endpoint (Melodee
+answers 403 for administrator-only routes), so it is reported to the caller and
+never signs the user out — doing that turned every dashboard 403 into a fresh
+device code.
 
 ## Gate
 
