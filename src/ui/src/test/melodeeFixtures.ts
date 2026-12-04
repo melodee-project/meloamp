@@ -9,6 +9,7 @@
  */
 
 import type {
+  WireAuthCapabilities,
   WireCapabilities,
   WireDeviceCode,
   WireDeviceToken,
@@ -30,6 +31,16 @@ export const MOCK_CAPABILITIES: WireCapabilities = {
   playPolicyRevision: 2,
   playMinimumPlayedMs: 30_000,
   playMinimumFractionBasisPoints: 5_000,
+};
+
+/** The public discovery document every probe reads before a credential exists. */
+export const MOCK_AUTH_CAPABILITIES: WireAuthCapabilities = {
+  magicLink: { enabled: true },
+  recovery: { enabled: true },
+  passkey: { enabled: true, rpId: 'melodee.example.test', origin: 'https://melodee.example.test' },
+  google: { enabled: false, browserReturnUrl: null },
+  browserSessions: true,
+  bootstrap: 'complete',
 };
 
 /** A server that speaks a different API family. */

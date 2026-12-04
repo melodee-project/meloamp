@@ -6,14 +6,18 @@
  * contract, but a capability document is additive, so the client still reads
  * each field defensively and never assumes a future server keeps a field.
  *
- * MeloAmp uses it as the reachability/sanity probe and for three operational
- * facts it must obey:
+ * The document is behind the credential (`security: bearerAuth`/`cookieAuth`),
+ * so MeloAmp reads it once a device grant exists and uses it for three
+ * operational facts it must obey:
  *   - `maxPageSize` — page requests larger than this are rejected (400);
  *   - `playMinimumPlayedMs` / `playMinimumFractionBasisPoints` — the play policy
  *     that decides whether a `POST /plays` event is recorded at all, so the
  *     player can report on a boundary the server agrees with;
  *   - `authentication` — the mechanisms accepted for protected routes. A device
  *     grant yields a bearer, so `bearer` must be listed.
+ *
+ * Before a credential exists, `isMelodeeDiscovery` recognises the server from
+ * the public `/auth/capabilities` document instead.
  *
  * Note what is *not* here: the device-flow parameters (user code, verification
  * URI, polling interval) come from `POST /auth/device/code` itself, and no
@@ -49,6 +53,39 @@ export interface WireCapabilities {
 
 /** The API family this client implements. */
 export const SUPPORTED_API_VERSION = 'v1';
+
+/**
+ * `GET /api/v1/auth/capabilities` — the one public Melodee document.
+ *
+ * The contract's `AuthCapabilities` schema (openapi 1.1.0). MeloAmp only needs
+ * it to answer "is this a Melodee server?" before a credential exists, so the
+ * method objects are kept loose: a server that adds a sign-in method must not
+ * stop looking like Melodee.
+ */
+export interface WireAuthCapabilities {
+  magicLink?: { enabled?: boolean };
+  recovery?: { enabled?: boolean };
+  passkey?: { enabled?: boolean; rpId?: string; origin?: string };
+  google?: { enabled?: boolean; browserReturnUrl?: string | null };
+  browserSessions?: boolean;
+  bootstrap?: 'uninitialized' | 'pending' | 'complete' | 'unknown';
+}
+
+/**
+ * Whether a body is Melodee's public authentication discovery document.
+ *
+ * Deliberately structure-based rather than an exact schema match: this is the
+ * gate that keeps MeloAmp from talking to whatever happens to answer on the
+ * address the user typed, and a slightly older or newer Melodee must still pass.
+ */
+export function isMelodeeDiscovery(body: unknown): body is WireAuthCapabilities {
+  if (!body || typeof body !== 'object') return false;
+  const record = body as Record<string, unknown>;
+  if (typeof record.bootstrap !== 'string') return false;
+  return ['magicLink', 'recovery', 'passkey', 'google'].some(
+    (method) => record[method] !== null && typeof record[method] === 'object',
+  );
+}
 
 /** The authentication mechanism a MeloAmp device credential uses. */
 export const REQUIRED_AUTHENTICATION_METHOD = 'bearer';

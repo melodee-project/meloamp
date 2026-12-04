@@ -15,7 +15,7 @@
  * When the API artifact changes, change these types in the same commit.
  */
 
-export type { WireCapabilities } from './capabilities';
+export type { WireAuthCapabilities, WireCapabilities } from './capabilities';
 
 /** @schema PageArtist */
 export interface WireArtistPage {

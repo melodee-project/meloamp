@@ -4,6 +4,10 @@
  * The server address and the device credential are the two facts that decide
  * what MeloAmp can play. Pointing at a different server signs the old credential
  * out — it belongs to the other server — and starts a fresh device sign-in.
+ *
+ * A self-hosted server may present a certificate that only its own machine
+ * trusts. That is the one failure the user can resolve here: the certificate is
+ * shown, and trusting it is an explicit, per-server decision.
  */
 
 import React from 'react';
@@ -20,23 +24,30 @@ import {
 import {
   configureServer,
   getServerBaseUrl,
+  getStoredServerTrust,
   looksLikeServerUrl,
   onServerChanged,
   probeServer,
 } from '../melodee/server';
 import type { WireCapabilities } from '../melodee/wire';
+import ServerConnectionError, { type ServerConnectionFailure } from '../components/ServerConnectionError';
 
 export default function MelodeeSetupPage() {
   const { t } = useTranslation();
   const [serverUrl, setUrl] = React.useState(getServerBaseUrl() ?? '');
   const [signedIn, setSignedIn] = React.useState(isAuthenticated());
+  const [trusted, setTrusted] = React.useState(getStoredServerTrust());
   const [capabilities, setCapabilities] = React.useState<WireCapabilities | null>(null);
+  const [failure, setFailure] = React.useState<ServerConnectionFailure | null>(null);
   const [notice, setNotice] = React.useState<{ severity: 'success' | 'error' | 'info'; text: string } | null>(null);
   const [busy, setBusy] = React.useState(false);
 
   React.useEffect(() => {
     const unsubscribeSession = onSessionChanged(() => setSignedIn(isAuthenticated()));
-    const unsubscribeServer = onServerChanged(() => setUrl(getServerBaseUrl() ?? ''));
+    const unsubscribeServer = onServerChanged(() => {
+      setUrl(getServerBaseUrl() ?? '');
+      setTrusted(getStoredServerTrust());
+    });
     void probeServer().then((probe) => setCapabilities(probe.ok ? probe.capabilities : null));
     return () => {
       unsubscribeSession();
@@ -47,19 +58,27 @@ export default function MelodeeSetupPage() {
   const expiresAt = getExpiresAtMillis();
   const scopes = getGrantedScopes();
 
-  const save = async () => {
+  /**
+   * Point the relay at the address in the field.
+   *
+   * `allowUntrustedCertificate` is only passed for an explicit decision; leaving
+   * it out keeps whatever decision already applies to this address.
+   */
+  const applyServer = async (allowUntrustedCertificate?: boolean) => {
     setBusy(true);
     setNotice(null);
+    setFailure(null);
     const candidate = serverUrl.trim().replace(/\/+$/, '');
     if (!looksLikeServerUrl(candidate)) {
-      setNotice({ severity: 'error', text: t('melodee.invalidServerUrl') });
+      setFailure({ reason: 'invalid-url' });
       setBusy(false);
       return;
     }
     const changed = `${candidate}/` !== getServerBaseUrl();
-    const probe = await configureServer(candidate);
+    const probe = await configureServer(candidate, { allowUntrustedCertificate });
+    setTrusted(getStoredServerTrust());
     if (!probe.ok) {
-      setNotice({ severity: 'error', text: t('melodee.serverUnreachable', { url: candidate }) });
+      setFailure({ reason: probe.reason, certificate: probe.certificate });
       setBusy(false);
       return;
     }
@@ -67,6 +86,8 @@ export default function MelodeeSetupPage() {
     if (changed) {
       // The credential belongs to the server we just left.
       clearSession();
+    }
+    if (!isAuthenticated()) {
       try {
         await requireSignIn();
         setNotice({ severity: 'info', text: t('melodee.signInTitle') });
@@ -100,6 +121,15 @@ export default function MelodeeSetupPage() {
         {t('melodee.setupHint')}
       </Typography>
 
+      {failure && (
+        <ServerConnectionError
+          failure={failure}
+          serverUrl={serverUrl.trim()}
+          onTrust={failure.reason === 'certificate' ? () => void applyServer(true) : undefined}
+          busy={busy}
+        />
+      )}
+
       {notice && (
         <Alert severity={notice.severity} sx={{ mb: 3 }}>
           {notice.text}
@@ -116,7 +146,7 @@ export default function MelodeeSetupPage() {
             fullWidth
           />
           <Box>
-            <Button variant="contained" onClick={() => void save()} disabled={busy}>
+            <Button variant="contained" onClick={() => void applyServer()} disabled={busy}>
               {busy ? t('melodee.connecting') : t('melodee.changeServer')}
             </Button>
           </Box>
@@ -127,6 +157,18 @@ export default function MelodeeSetupPage() {
                 <>{' · '}{t('melodee.deviceGrantUnsupported')}</>
               )}
             </Typography>
+          )}
+          {trusted && (
+            <Alert
+              severity="info"
+              action={
+                <Button color="inherit" size="small" onClick={() => void applyServer(false)} disabled={busy}>
+                  {t('melodee.verifyCertificate')}
+                </Button>
+              }
+            >
+              {t('melodee.insecureConnection')}
+            </Alert>
           )}
         </Stack>
       </Paper>

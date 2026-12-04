@@ -9,6 +9,8 @@ type MelodeeRelayModule = {
   createMelodeeRelay: (options: {
     load: () => string | null;
     save: (baseUrl: string | null) => void;
+    loadTrust?: () => boolean;
+    saveTrust?: (allowUntrustedCertificate: boolean) => void;
     log?: (message: string) => void;
   }) => Plugin;
 };
@@ -21,6 +23,7 @@ const { createMelodeeRelay } = require('../electron/melodeeRelay.js') as Melodee
  */
 function melodeeRelay(): Plugin {
   let baseUrl: string | null = null;
+  let allowUntrustedCertificate = false;
   return {
     name: 'melodee-relay',
     configureServer(server) {
@@ -29,6 +32,10 @@ function melodeeRelay(): Plugin {
           load: () => baseUrl,
           save: (next) => {
             baseUrl = next;
+          },
+          loadTrust: () => allowUntrustedCertificate,
+          saveTrust: (next) => {
+            allowUntrustedCertificate = next;
           },
           log: (message) => server.config.logger.info(`[relay] ${message}`),
         }) as never,

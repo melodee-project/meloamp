@@ -24,6 +24,27 @@ export const RELAY_CONFIGURE_PATH = `${RELAY_BASE}/configure`;
 /** `PUT` the device bearer for header-less media requests, `DELETE` to withdraw it. */
 export const RELAY_SESSION_PATH = `${RELAY_BASE}/session`;
 
+/**
+ * The certificate facts the relay reports when a server's TLS certificate does
+ * not verify.
+ *
+ * Melodee is self-hosted, so a development or home server often presents a
+ * certificate signed by a CA only that machine knows. The relay still refuses it
+ * by default; these facts are what the setup screen shows so the user can decide
+ * whether to trust that particular server.
+ */
+export interface RelayCertificateInfo {
+  /** Distinguished name summary, e.g. `melodee.localhost`. */
+  subject: string;
+  /** Issuer summary, e.g. `Melodee Development CA`. */
+  issuer: string;
+  validFrom: string | null;
+  validTo: string | null;
+  /** SHA-256 fingerprint as Node formats it (`AA:BB:…`). */
+  fingerprintSha256: string | null;
+  selfSigned: boolean;
+}
+
 /** Map a Melodee route template (`/auth/device/code`) onto the relay path. */
 export function buildRelayApiPath(path: string): string {
   const template = path.startsWith('/') ? path : `/${path}`;

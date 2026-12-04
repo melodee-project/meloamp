@@ -12,7 +12,7 @@
  * right: attach the bearer, honour the envelope, and fail into one error type.
  */
 
-import { RELAY_API_BASE, RELAY_SESSION_PATH } from './relay';
+import { RELAY_API_BASE, RELAY_SESSION_PATH, type RelayCertificateInfo } from './relay';
 import { getAccessToken, getExpiresAtMillis } from './session';
 import type { WireApiError } from './wire';
 
@@ -30,12 +30,20 @@ const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 export class MelodeeApiError extends Error {
   readonly code: string;
   readonly status: number;
+  /**
+   * Certificate facts when the relay refused the server's TLS certificate.
+   *
+   * The failure is still an error; the facts exist so the setup screen can show
+   * what the user would be trusting before they choose to.
+   */
+  readonly certificate: RelayCertificateInfo | null;
 
-  constructor(code: string, message: string, status: number) {
+  constructor(code: string, message: string, status: number, certificate: RelayCertificateInfo | null = null) {
     super(message);
     this.name = 'MelodeeApiError';
     this.code = code;
     this.status = status;
+    this.certificate = certificate;
   }
 
   /** True when the caller should ask the user to sign in again. */
@@ -107,16 +115,20 @@ export async function readRelaySessionState(): Promise<{ hasCredential: boolean 
 async function parseError(response: Response): Promise<MelodeeApiError> {
   let code = 'http_error';
   let message = `The Melodee server answered ${response.status}.`;
+  let certificate: RelayCertificateInfo | null = null;
   try {
     const envelope = (await response.json()) as WireApiError;
     if (envelope?.error?.code) {
       code = envelope.error.code;
       message = envelope.error.message || message;
     }
+    // Only the relay adds this, and only for a certificate that did not verify.
+    const reported = (envelope?.error as { certificate?: unknown } | undefined)?.certificate;
+    if (reported && typeof reported === 'object') certificate = reported as RelayCertificateInfo;
   } catch {
     /* Not a JSON error envelope (a proxy page, a gateway body); keep the status. */
   }
-  return new MelodeeApiError(code, message, response.status);
+  return new MelodeeApiError(code, message, response.status, certificate);
 }
 
 /** Issue one API request through the relay and decode the JSON response. */

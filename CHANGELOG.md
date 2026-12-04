@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Desktop startup tries another allowed port when the preferred port is occupied.
+- **First connection to a Melodee server no longer fails before sign-in.** The
+  reachability probe read `GET /api/v1/capabilities`, which requires a bearer,
+  so a compliant server answered 401 and the setup screen could never reach the
+  device flow. The probe now identifies the server from the public
+  `GET /api/v1/auth/capabilities` document and reads the authenticated
+  capabilities document only when a credential exists.
+- **A self-hosted server with an unverifiable TLS certificate is no longer
+  reported as unreachable.** The relay classifies the failure, returns the
+  certificate's subject, issuer, validity and SHA-256 fingerprint, and the setup
+  screen offers an explicit per-server trust decision; it is cleared when the
+  server address changes.
+- The setup screen now distinguishes an unreachable server, a non-Melodee
+  address, an incompatible API version and an untrusted certificate instead of
+  showing one message for all of them.
 - Media keys, tray controls, and MPRIS use the preload bridge's payload-only callbacks.
 - Search inputs stay editable on the search page; canceled requests cannot restore stale results or queries.
 - Expired sessions and logout display the login form immediately, including on the dashboard.

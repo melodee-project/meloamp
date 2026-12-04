@@ -13,7 +13,7 @@
  */
 
 import { vi } from 'vitest';
-import { MOCK_CAPABILITIES, MOCK_DEVICE_CODE } from './melodeeFixtures';
+import { MOCK_AUTH_CAPABILITIES, MOCK_CAPABILITIES, MOCK_DEVICE_CODE } from './melodeeFixtures';
 
 /** A Melodee device-code response; the long interval keeps tests from polling. */
 export const RELAY_DEVICE_CODE = MOCK_DEVICE_CODE;
@@ -69,6 +69,9 @@ export function setupRelayFetchMock(overrides: Record<string, (init?: RequestIni
     const route = `${method} ${pathname}`;
     if (overrides[route]) return overrides[route]!(init);
 
+    // The public discovery document the probe reads first; `/capabilities`
+    // itself is authenticated and is answered after it.
+    if (path.endsWith('/auth/capabilities')) return jsonResponse(200, MOCK_AUTH_CAPABILITIES);
     if (path.endsWith('/capabilities')) return jsonResponse(200, MOCK_CAPABILITIES);
     if (path.endsWith('/auth/device/code') && method === 'POST') return jsonResponse(200, RELAY_DEVICE_CODE);
     if (path.endsWith('/auth/device/token') && method === 'POST') {

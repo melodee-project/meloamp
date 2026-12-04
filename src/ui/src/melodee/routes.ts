@@ -11,8 +11,14 @@
 const id = (value: string) => encodeURIComponent(value);
 
 export const MELODEE_ROUTES = {
-  /** Public service descriptor; also the reachability probe. */
+  /** Authenticated service descriptor: paging and play-policy facts. */
   capabilities: () => '/capabilities',
+  /**
+   * Unauthenticated discovery document. It is what the relay probe reads before
+   * any credential exists: `/capabilities` itself requires a bearer, so it can
+   * only answer once the device flow has completed.
+   */
+  authCapabilities: () => '/auth/capabilities',
 
   // Device Authorization Grant (RFC 8628). Both are unauthenticated.
   deviceCode: () => '/auth/device/code',

@@ -41,6 +41,7 @@ import {
   probeServer,
 } from '../melodee/server';
 import { initMelodee } from '../melodee';
+import ServerConnectionError, { type ServerConnectionFailure } from './ServerConnectionError';
 
 type Stage = 'server' | 'signing-in' | 'ready';
 
@@ -57,6 +58,7 @@ export default function MelodeeGate({ children }: MelodeeGateProps) {
   const { t } = useTranslation();
   const [serverUrl, setUrl] = React.useState(getServerBaseUrl() ?? '');
   const [stage, setStage] = React.useState<Stage>(() => (isAuthenticated() ? 'ready' : serverUrl ? 'signing-in' : 'server'));
+  const [failure, setFailure] = React.useState<ServerConnectionFailure | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
   // The challenge lives in component state, not read during render: when
@@ -119,11 +121,12 @@ export default function MelodeeGate({ children }: MelodeeGateProps) {
       if (cancelled) return;
       if (!probe.ok) {
         if (!isAuthenticated()) {
-          setError(t('melodee.serverUnreachable', { url: getServerBaseUrl() ?? '' }));
+          setFailure({ reason: probe.reason, certificate: probe.certificate });
           setStage('server');
         }
         return;
       }
+      setFailure(null);
       setError(null);
       resumeSignIn();
       const pending = await requireSignIn();
@@ -134,26 +137,34 @@ export default function MelodeeGate({ children }: MelodeeGateProps) {
     return () => {
       cancelled = true;
     };
-    // `t` is excluded deliberately: re-translating must not re-probe the server.
+    // `syncSession` is stable; re-probing because the translator changed would
+    // be wrong, so this runs once on purpose.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const connect = async () => {
+  /**
+   * Point the relay at `serverUrl` and move on to sign-in.
+   *
+   * `allowUntrustedCertificate` is only passed for an explicit trust decision;
+   * omitting it keeps whatever decision already applies to this address.
+   */
+  const connect = async (allowUntrustedCertificate?: boolean) => {
     setBusy(true);
+    setFailure(null);
     setError(null);
-    const probe = await configureServer(serverUrl);
+    const probe = await configureServer(serverUrl, { allowUntrustedCertificate });
     setBusy(false);
     if (!probe.ok) {
-      setError(
-        probe.reason === 'invalid-url'
-          ? t('melodee.invalidServerUrl')
-          : t('melodee.serverUnreachable', { url: serverUrl.trim() }),
-      );
+      setFailure({ reason: probe.reason, certificate: probe.certificate });
       return;
     }
-    const pending = await requireSignIn();
-    syncSession();
-    setStage(pending ? 'signing-in' : 'ready');
+    try {
+      const pending = await requireSignIn();
+      syncSession();
+      setStage(pending ? 'signing-in' : 'ready');
+    } catch (cause) {
+      setError((cause as Error).message);
+    }
   };
 
   const retry = () => {
@@ -183,6 +194,15 @@ export default function MelodeeGate({ children }: MelodeeGateProps) {
           <StepLabel>{t('melodee.step.ready')}</StepLabel>
         </Step>
       </Stepper>
+
+      {failure && (
+        <ServerConnectionError
+          failure={failure}
+          serverUrl={serverUrl.trim()}
+          onTrust={failure.reason === 'certificate' ? () => void connect(true) : undefined}
+          busy={busy}
+        />
+      )}
 
       {error && (
         <Alert severity="error" sx={{ mb: 3 }}>

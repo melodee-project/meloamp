@@ -104,6 +104,8 @@ async function startStaticServer() {
   server.use(createMelodeeRelay({
     load: loadMelodeeServerUrl,
     save: saveMelodeeServerUrl,
+    loadTrust: loadMelodeeServerTrust,
+    saveTrust: saveMelodeeServerTrust,
     loadToken: loadMelodeeSession,
     saveToken: saveMelodeeSession,
     log: (message) => console.log(`[relay] ${message}`),
@@ -131,22 +133,46 @@ function melodeeServerConfigPath() {
   return path.join(app.getPath('userData'), 'melodee-server.json');
 }
 
-function loadMelodeeServerUrl() {
+/**
+ * The persisted server settings: where the relay points, and whether the user
+ * chose to accept a certificate that does not verify for that server.
+ *
+ * Both live in one file so a trust decision can never outlive the address it was
+ * made for. A missing or malformed file reads as "nothing configured".
+ */
+function readMelodeeServerConfig() {
   try {
     const parsed = JSON.parse(fs.readFileSync(melodeeServerConfigPath(), 'utf8'));
-    return typeof parsed.baseUrl === 'string' ? parsed.baseUrl : null;
+    return parsed && typeof parsed === 'object' ? parsed : {};
   } catch {
-    return null;
+    return {};
   }
 }
 
-function saveMelodeeServerUrl(baseUrl) {
+function writeMelodeeServerConfig(next) {
   try {
     fs.mkdirSync(path.dirname(melodeeServerConfigPath()), { recursive: true });
-    fs.writeFileSync(melodeeServerConfigPath(), JSON.stringify({ baseUrl }), { mode: 0o600 });
+    fs.writeFileSync(melodeeServerConfigPath(), JSON.stringify(next), { mode: 0o600 });
   } catch (error) {
-    console.error('Could not persist the Melodee server URL:', error.message);
+    console.error('Could not persist the Melodee server settings:', error.message);
   }
+}
+
+function loadMelodeeServerUrl() {
+  const config = readMelodeeServerConfig();
+  return typeof config.baseUrl === 'string' ? config.baseUrl : null;
+}
+
+function saveMelodeeServerUrl(baseUrl) {
+  writeMelodeeServerConfig({ ...readMelodeeServerConfig(), baseUrl });
+}
+
+function loadMelodeeServerTrust() {
+  return readMelodeeServerConfig().allowUntrustedCertificate === true;
+}
+
+function saveMelodeeServerTrust(allowUntrustedCertificate) {
+  writeMelodeeServerConfig({ ...readMelodeeServerConfig(), allowUntrustedCertificate: allowUntrustedCertificate === true });
 }
 
 /**

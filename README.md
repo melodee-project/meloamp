@@ -375,7 +375,8 @@ GitHub Actions is defined in `.github/workflows/build.yml` and does:
 
 - Theme, equalizer, and playback settings are managed in app UI and persisted in local storage through the single merge-based writer in `src/ui/src/settings.ts`.
 - Supported locales are configured under `src/ui/src/locales/`. `en.json` is complete and enforced by prechecks; other locales fall back to English until translated.
-- **Authentication:** the JWT lives in `localStorage` (browser-compatible) and is sent as a Bearer header; stream URLs receive it at playback time only. When the server issues a refresh token at sign-in, MeloAmp keeps it in window-scoped session storage and rotates it when the access token expires. Playback continues during renewal. Closing the window ends access to that refresh token. A previously expired login needs one fresh sign-in. Never persist or log stream URLs with credentials. The packaged app adds a strict CSP, `no-referrer`, and a loopback-only server to reduce the XSS surface.
+- **Authentication:** MeloAmp uses the Melodee device authorization grant (OAuth 2.0 device flow). The app shows a short user code, you approve it on the server's own sign-in page, and the resulting bearer credential is handed to the loopback relay. A stored credential is kept by the Electron main process encrypted with the OS keychain; the renderer never sees a password and no credential is ever put in a URL. Signing out revokes the credential at the server.
+- **Self-signed certificates:** a self-hosted server whose TLS certificate does not verify is reported with its subject, issuer and SHA-256 fingerprint. MeloAmp continues only if you explicitly trust that certificate for that address; changing the server address clears the decision.
 - Use `localStorage` values with care when switching environments.
 
 ## Troubleshooting
@@ -387,7 +388,7 @@ GitHub Actions is defined in `.github/workflows/build.yml` and does:
 - **Prechecks fail on a missing translation key**: add the key to `src/ui/src/locales/en.json`; other locales fall back to English.
 - **Prechecks fail on hardcoded UI text**: route the string through `t()` (`scripts/check.py i18n` detects plain JSX text).
 - **MPRIS not available on Linux**: requires D-Bus session bus (`DBUS_SESSION_BUS_ADDRESS` should be set by desktop session).
-- **Desktop app cannot connect to the server**: the Electron shell serves the UI from `http://localhost:3001` (fallbacks `:3000`, `:8080`). The Melodee server must allow those origins in CORS. As a quick check, run the browser UI at `http://localhost:3000`; if that works, it is a CORS/origin issue. The login screen normalises `https://host` to `https://host/api/v1` automatically.
+- **Desktop app cannot connect to the server**: if the setup screen shows *The server's certificate is not trusted*, compare the subject, issuer and fingerprint with your server's certificate and trust it only if they match. Otherwise check the address and that the server is listening; the request comes from the Electron main process (through the loopback relay), so a browser that already accepted the certificate can still reach a TLS problem the app reports.
 - **Fedora AppImage issues**: use `--gtk-version=3` when needed.
 
 ---

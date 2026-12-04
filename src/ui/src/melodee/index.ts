@@ -17,8 +17,8 @@
  */
 
 import { syncSessionToRelay } from './http';
-import { onSessionChanged, resumeSignIn } from './session';
-import { getServerBaseUrl, syncServerToRelay } from './server';
+import { isAuthenticated, onSessionChanged, resumeSignIn } from './session';
+import { getServerBaseUrl, probeServer, syncServerToRelay } from './server';
 
 let started = false;
 
@@ -33,5 +33,9 @@ export function initMelodee(): void {
 
   onSessionChanged(() => {
     void syncSessionToRelay();
+    // The capabilities document (paging, play policy) is authenticated, so it
+    // becomes readable only once a grant exists. Best effort: the app works with
+    // the defaults if this fails.
+    if (isAuthenticated()) void probeServer();
   });
 }

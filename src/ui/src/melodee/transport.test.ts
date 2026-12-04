@@ -18,7 +18,14 @@ import {
   streamUrlFor,
   syncSessionToRelay,
 } from './http';
-import { configureServer, getMaxPageSize, getServerBaseUrl, probeServer, setStoredServerBaseUrl } from './server';
+import {
+  configureServer,
+  getMaxPageSize,
+  getServerBaseUrl,
+  getStoredServerTrust,
+  probeServer,
+  setStoredServerBaseUrl,
+} from './server';
 import { MELODEE_ROUTES } from './routes';
 import {
   DEVICE_CLIENT_ID,
@@ -102,6 +109,7 @@ function installRelay(stubs: Record<string, Stub> = {}) {
     if (stubs[route]) return stubs[route]!(init);
 
     if (route === 'POST /auth/device/code') return jsonResponse(DEVICE_CODE);
+    if (route === 'GET /auth/capabilities') return jsonResponse(DISCOVERY);
     if (route === 'POST /auth/device/token') {
       return jsonResponse({ error: { code: 'authorization_pending', message: 'The user has not entered the code yet.' } });
     }
@@ -121,6 +129,16 @@ const CAPABILITIES = {
   playPolicyRevision: 2,
   playMinimumPlayedMs: 30_000,
   playMinimumFractionBasisPoints: 5_000,
+};
+
+/** The public discovery document every probe reads before a credential exists. */
+const DISCOVERY = {
+  magicLink: { enabled: true },
+  recovery: { enabled: true },
+  passkey: { enabled: true, rpId: 'melodee.example.test' },
+  google: { enabled: false, browserReturnUrl: null },
+  browserSessions: true,
+  bootstrap: 'complete',
 };
 
 /** Let queued timers and their promise continuations run. */
@@ -273,10 +291,51 @@ describe('configureServer', () => {
     const result = await configureServer('https://melodee.example.test/');
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.capabilities.serverVersion).toBe('1.4.0');
+    expect(result.capabilities?.serverVersion).toBe('1.4.0');
     expect(getServerBaseUrl()).toBe('https://melodee.example.test/');
     expect(getMaxPageSize()).toBe(500);
-    expect(relay.configure[0]).toBe('POST {"baseUrl":"https://melodee.example.test/"}');
+    expect(relay.configure[0]).toBe('POST {"baseUrl":"https://melodee.example.test/","allowUntrustedCertificate":false}');
+  });
+
+  it('treats the authenticated capabilities document as sign-in pending, not unreachable', async () => {
+    installRelay({
+      'GET /capabilities': () => json(401, { error: { code: 'unauthenticated', message: 'A bearer token is required.' } }),
+    });
+    setStoredServerBaseUrl('https://melodee.example.test/');
+    await expect(probeServer()).resolves.toEqual({ ok: true, capabilities: null });
+  });
+
+  it('refuses an address whose public document is not Melodee’s', async () => {
+    installRelay({ 'GET /auth/capabilities': () => jsonResponse({ hello: 'world' }) });
+    setStoredServerBaseUrl('https://melodee.example.test/');
+    await expect(probeServer()).resolves.toEqual({ ok: false, reason: 'not-melodee' });
+  });
+
+  it('reports an untrusted certificate with the facts the user can inspect', async () => {
+    const certificate = {
+      subject: 'melodee.example.test',
+      issuer: 'Melodee Development CA',
+      validFrom: 'Dec 2 03:33:19 2026 GMT',
+      validTo: 'Jan 3 03:33:19 2028 GMT',
+      fingerprintSha256: 'AA:BB:CC',
+      selfSigned: false,
+    };
+    installRelay({
+      'GET /auth/capabilities': () =>
+        json(502, { error: { code: 'relay_tls_untrusted', message: 'certificate', certificate } }),
+    });
+    setStoredServerBaseUrl('https://melodee.example.test/');
+    await expect(probeServer()).resolves.toEqual({ ok: false, reason: 'certificate', certificate });
+  });
+
+  it('sends a per-server certificate decision to the relay and remembers it', async () => {
+    installRelay({ 'GET /capabilities': () => jsonResponse(CAPABILITIES) });
+    const result = await configureServer('https://melodee.example.test/', { allowUntrustedCertificate: true });
+    expect(result.ok).toBe(true);
+    expect(relay.configure.at(-1)).toBe(
+      'POST {"baseUrl":"https://melodee.example.test/","allowUntrustedCertificate":true}',
+    );
+    expect(getStoredServerTrust()).toBe(true);
   });
 
   it('reports a server that is not Melodee', async () => {

@@ -1,7 +1,10 @@
 // melodeeRelay.test.js - Loopback relay behaviour and target validation.
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const http = require('node:http');
+const https = require('node:https');
+const path = require('node:path');
 
 const express = require('express');
 
@@ -10,9 +13,16 @@ const {
   RELAY_CONFIG_PATH,
   RELAY_SESSION_PATH,
   createMelodeeRelay,
+  isCertificateError,
   isPrivateHost,
   isSafeMelodeeBaseUrl,
+  summarizeCertificate,
 } = require('./melodeeRelay');
+
+// A throwaway self-signed certificate for `localhost`/`127.0.0.1`. It exists so
+// the "untrusted certificate" path can be exercised without a network or a CA.
+const TEST_CERTIFICATE = fs.readFileSync(path.join(__dirname, 'test/fixtures/self-signed-cert.pem'), 'utf8');
+const TEST_PRIVATE_KEY = fs.readFileSync(path.join(__dirname, 'test/fixtures/self-signed-key.pem'), 'utf8');
 
 /** Start a listener and return { origin, requests, close }. */
 function startUpstream(onRequest) {
@@ -37,6 +47,32 @@ function startUpstream(onRequest) {
         origin: `http://127.0.0.1:${server.address().port}`,
         requests,
         close: () => new Promise((done) => server.close(done)),
+      });
+    });
+  });
+}
+
+/** Start an HTTPS upstream whose certificate nothing trusts; returns { origin, requests, close }. */
+function startSecureUpstream(onRequest) {
+  const requests = [];
+  const server = https.createServer({ cert: TEST_CERTIFICATE, key: TEST_PRIVATE_KEY }, (req, res) => {
+    const chunks = [];
+    req.on('data', (chunk) => chunks.push(chunk));
+    req.on('end', () => {
+      requests.push({ method: req.method, url: req.url, headers: req.headers });
+      onRequest(req, res);
+    });
+  });
+  return new Promise((resolve) => {
+    server.listen(0, '127.0.0.1', () => {
+      resolve({
+        origin: `https://127.0.0.1:${server.address().port}`,
+        requests,
+        close: () =>
+          new Promise((done) => {
+            server.closeAllConnections();
+            server.close(done);
+          }),
       });
     });
   });
@@ -361,5 +397,111 @@ test('a foreign browser origin cannot drive the relay', async () => {
     assert.equal(configCall.status, 403);
   } finally {
     await shell.close();
+  }
+});
+
+test('certificate summaries name the issuer and flag self-signed certificates', () => {
+  assert.deepEqual(
+    summarizeCertificate({
+      subject: { CN: 'melodee.localhost' },
+      issuer: { CN: 'Melodee Development CA' },
+      valid_from: 'Dec 2 2026',
+      valid_to: 'Jan 3 2028',
+      fingerprint256: 'AA:BB',
+    }),
+    {
+      subject: 'melodee.localhost',
+      issuer: 'Melodee Development CA',
+      validFrom: 'Dec 2 2026',
+      validTo: 'Jan 3 2028',
+      fingerprintSha256: 'AA:BB',
+      selfSigned: false,
+    },
+  );
+  assert.equal(summarizeCertificate({ subject: { CN: 'same' }, issuer: { CN: 'same' } }).selfSigned, true);
+  assert.equal(summarizeCertificate(null), null);
+});
+
+test('TLS certificate failures are recognised, transport failures are not', () => {
+  assert.equal(isCertificateError('SELF_SIGNED_CERT_IN_CHAIN'), true);
+  assert.equal(isCertificateError('DEPTH_ZERO_SELF_SIGNED_CERT'), true);
+  assert.equal(isCertificateError('ERR_TLS_CERT_ALTNAME_INVALID'), true);
+  assert.equal(isCertificateError('ECONNREFUSED'), false);
+  assert.equal(isCertificateError('ECONNRESET'), false);
+  assert.equal(isCertificateError(undefined), false);
+});
+
+test('an untrusted certificate is reported with its details and accepted only on request', async () => {
+  const upstream = await startSecureUpstream((req, res) => {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ path: req.url }));
+  });
+  const saved = [];
+  const relay = createMelodeeRelay({
+    load: () => upstream.origin,
+    save: (baseUrl) => saved.push(['baseUrl', baseUrl]),
+    saveTrust: (allow) => saved.push(['trust', allow]),
+  });
+  const shell = await startShell(relay);
+  try {
+    const refused = await call(shell.origin, `${RELAY_API_BASE}/capabilities`);
+    assert.equal(refused.status, 502);
+    const error = refused.json().error;
+    assert.equal(error.code, 'relay_tls_untrusted');
+    assert.equal(error.certificate.subject, 'localhost');
+    assert.equal(error.certificate.issuer, 'localhost');
+    assert.equal(error.certificate.selfSigned, true);
+    assert.match(error.certificate.fingerprintSha256, /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/);
+    assert.equal(upstream.requests.length, 0, 'the request must not reach the server');
+
+    const configured = await call(shell.origin, RELAY_CONFIG_PATH, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ baseUrl: upstream.origin, allowUntrustedCertificate: true }),
+    });
+    assert.equal(configured.status, 200);
+    assert.equal(configured.json().allowUntrustedCertificate, true);
+    assert.deepEqual(saved, [
+      ['baseUrl', upstream.origin],
+      ['trust', true],
+    ]);
+
+    const accepted = await call(shell.origin, `${RELAY_API_BASE}/capabilities`);
+    assert.equal(accepted.status, 200);
+    assert.deepEqual(accepted.json(), { path: '/api/v1/capabilities' });
+    assert.equal(upstream.requests[0].url, '/api/v1/capabilities');
+  } finally {
+    await shell.close();
+    await upstream.close();
+  }
+});
+
+test('a restored trust decision keeps working and a changed server drops it', async () => {
+  const upstream = await startSecureUpstream((req, res) => {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end('{}');
+  });
+  const relay = createMelodeeRelay({
+    load: () => upstream.origin,
+    save: () => {},
+    loadTrust: () => true,
+    saveTrust: () => {},
+  });
+  const shell = await startShell(relay);
+  try {
+    const restored = await call(shell.origin, `${RELAY_API_BASE}/tracks`);
+    assert.equal(restored.status, 200);
+    assert.equal((await call(shell.origin, RELAY_CONFIG_PATH)).json().allowUntrustedCertificate, true);
+
+    const changed = await call(shell.origin, RELAY_CONFIG_PATH, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ baseUrl: 'https://other.example' }),
+    });
+    assert.equal(changed.json().allowUntrustedCertificate, false);
+    assert.equal((await call(shell.origin, RELAY_CONFIG_PATH)).json().allowUntrustedCertificate, false);
+  } finally {
+    await shell.close();
+    await upstream.close();
   }
 });
