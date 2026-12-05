@@ -29,7 +29,8 @@ import {
 } from '@mui/icons-material';
 import { useTranslation } from 'react-i18next';
 
-import api from '../api';
+import { melodeeApi } from '../melodee/api';
+import { useApiEffect } from '../hooks/useApiEffect';
 import { RepeatMode, Song, useQueueStore } from '../queueStore';
 import { debugError } from '../debug';
 import { usePlayReporting } from '../hooks/usePlayReporting';
@@ -239,11 +240,31 @@ export default function Player({ sidebarOpen = true }: PlayerProps) {
     window.dispatchEvent(new CustomEvent('meloamp-player-state', { detail: { playing, current } }));
   }, [playing, current]);
 
-  useEffect(() => {
-    setFavorite(currentSong?.userStarred ?? false);
-    const rawRating = currentSong?.userRating;
-    setRating(typeof rawRating === 'number' && rawRating > 0 ? Math.min(5, Math.max(0, rawRating)) : 0);
-  }, [currentSong]);
+  // Listener state belongs to the Track, so the player asks the server for it
+  // instead of trusting the snapshot copied into the queue.
+  useApiEffect(
+    async (signal) => {
+      const fallbackFavorite = currentSong?.userStarred ?? false;
+      const rawRating = currentSong?.userRating;
+      const fallbackRating =
+        typeof rawRating === 'number' && rawRating > 0 ? Math.min(5, Math.max(0, rawRating)) : 0;
+      setFavorite(fallbackFavorite);
+      setRating(fallbackRating);
+      if (!currentSong?.id) return;
+      try {
+        const state = await melodeeApi.listenerState(String(currentSong.id), signal);
+        if (signal.aborted) return;
+        setFavorite(state.favorite);
+        setRating(state.rating ?? 0);
+        if (state.favorite !== fallbackFavorite || (state.rating ?? 0) !== fallbackRating) {
+          updateSong(current, { userStarred: state.favorite, userRating: state.rating ?? 0 });
+        }
+      } catch {
+        /* the queue snapshot remains the best available estimate */
+      }
+    },
+    [currentSong?.id, current],
+  );
 
   // Keep MPRIS (Linux) informed about the current track and playback status.
   useEffect(() => {
@@ -310,7 +331,8 @@ export default function Player({ sidebarOpen = true }: PlayerProps) {
     const songId = currentSong.id;
     const nextFavorite = !favorite;
     try {
-      await api.post(`/songs/starred/${songId}/${nextFavorite}`);
+      if (nextFavorite) await melodeeApi.addFavorite(String(songId));
+      else await melodeeApi.removeFavorite(String(songId));
       setFavorite(nextFavorite);
       updateSong(current, { userStarred: nextFavorite });
       setSnackbar(nextFavorite ? t('player.addedToFavorites') : t('player.removedFromFavorites'));
@@ -327,7 +349,8 @@ export default function Player({ sidebarOpen = true }: PlayerProps) {
     const value = newRating === null ? 0 : newRating;
     setRatingLoading(true);
     try {
-      await api.post(`/songs/setrating/${currentSong.id}/${value}`);
+      if (value > 0) await melodeeApi.setRating(String(currentSong.id), value);
+      else await melodeeApi.clearRating(String(currentSong.id));
       setRating(value);
       updateSong(current, { userRating: value });
       setSnackbar(value === 0 ? t('player.ratingRemoved') : t('player.ratingSaved'));

@@ -97,12 +97,27 @@ export function setupRelayFetchMock(overrides: Record<string, (init?: RequestIni
     if (method === 'GET' && pathname === '/releases') return jsonResponse(200, mockPage(MOCK_RELEASES));
     if (method === 'GET' && pathname === '/tracks') return jsonResponse(200, mockPage(MOCK_TRACKS));
     if (method === 'GET' && pathname === '/playlists') return jsonResponse(200, { items: [], nextCursor: null });
+    if (method === 'GET' && pathname === '/history') return jsonResponse(200, { items: [], nextCursor: null });
+    if (method === 'GET' && pathname === '/playback/autoplay') {
+      return jsonResponse(200, {
+        items: [],
+        policy: { enabled: true, affectsExplicitPlayback: false, excludesDisliked: true, excludedGenres: 0 },
+      });
+    }
     if (method === 'GET' && pathname === '/stats/listening') return jsonResponse(200, MOCK_LISTENING_STATS);
     if (method === 'GET' && pathname === '/artists/artist-1') return jsonResponse(200, MOCK_ARTIST_DETAIL);
     if (method === 'GET' && pathname === '/tracks/track-1/listener-state') {
       return jsonResponse(200, { favorite: false, rating: 0, disliked: false });
     }
     if (method === 'GET' && pathname === '/tracks/track-1') return jsonResponse(200, MOCK_TRACK_DETAIL);
+    if (method === 'PUT' && pathname === '/tracks/track-1/favorite') {
+      return jsonResponse(200, { trackId: 'track-1', favorite: true });
+    }
+    if (method === 'DELETE' && pathname === '/tracks/track-1/favorite') {
+      return jsonResponse(200, { trackId: 'track-1', favorite: false });
+    }
+    if (method === 'PUT' && pathname === '/tracks/track-1/rating') return relayNoContent();
+    if (method === 'DELETE' && pathname === '/tracks/track-1/rating') return relayNoContent();
     if (method === 'GET' && pathname === `/releases/${MOCK_RELEASES[0]!.id}`) {
       return jsonResponse(200, MOCK_RELEASE_DETAIL);
     }

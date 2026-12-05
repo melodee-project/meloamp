@@ -86,7 +86,8 @@ Migrated onto `melodee/api.ts` (no legacy paths):
   `/artists`, `/releases` and `/tracks`, with a Load more control.
 - `detailViews/ArtistDetailView.tsx`, `AlbumDetailView.tsx`, `SongDetailView.tsx`
   — `/artists/{id}`, `/releases/{id}`, `/tracks/{id}` and listener state.
-- `pages/PlaylistManager.tsx` (list) and `components/PlaylistPickerDialog.tsx`.
+- `pages/PlaylistManager.tsx` (list), `pages/HistoryPage.tsx`,
+  `pages/RecommendationsPage.tsx` and `components/PlaylistPickerDialog.tsx`.
 - Listener actions in `SongCard`, `MiniSongCard`, `AlbumCard`.
 
 `catalogView.ts` maps wire rows onto the cards' existing models. Covers come from
@@ -98,7 +99,7 @@ artist or release names from a bare `/tracks` row.
 
 Still on the previous API vocabulary (`../api.ts`, `../apiRoutes.ts`):
 `PlaylistDetailView`, `SearchPage`, `SearchAdvancedPage`, `FavoritesPage`,
-`HistoryPage`, `GenresPage`, `RecommendationsPage`, `ChartsPage`,
+`GenresPage`, `ChartsPage`,
 `SmartPlaylistsPage`, `SharesPage`, `RequestsPage`, `AdminUsersPage`,
 `ArtistLookupPage`, `PlaybackToolsPage`, `EqualizerPage`, `ThemesPage` and
 `PublicSharePage`. Several of those (equalizer presets, themes, playback

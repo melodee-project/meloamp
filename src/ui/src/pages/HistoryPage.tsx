@@ -1,187 +1,138 @@
-import React from 'react';
+/**
+ * Listening history from `GET /api/v1/history`.
+ *
+ * Each event carries the track title and when it was played; the native event
+ * has no artist or release context, so the row links to the track page for that.
+ * The list is cursor-paged, so pages accumulate behind Load more.
+ */
+
+import React, { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { getErrorMessage } from '../utils/errors';
 import {
   Box,
-  Typography,
+  Button,
+  Chip,
+  CircularProgress,
+  Divider,
+  IconButton,
   List,
   ListItem,
-  ListItemText,
   ListItemAvatar,
-  Avatar,
-  Divider,
-  Skeleton,
-  Pagination,
-  Chip,
-  IconButton,
+  ListItemText,
   Tooltip,
+  Typography,
 } from '@mui/material';
-import { Album, PlayArrow, AccessTime } from '@mui/icons-material';
-import { apiRequest, unwrapApiPage } from '../api';
-import { HistoryResponse, HistoryItem } from '../apiModels';
+import { AccessTime, PlayArrow } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
+
+import CoverArt from '../components/CoverArt';
+import ErrorState from '../components/ErrorState';
 import { toQueueSong } from '../components/toQueueSong';
+import { useMelodeeCursorList } from '../hooks/useMelodeeCursorList';
+import { melodeeApi } from '../melodee/api';
+import { catalogArtworkUrl } from '../melodee/http';
+import { songFromCatalog, formatDuration } from '../melodee/catalogView';
+import type { WireHistoryEvent } from '../melodee/wire';
 import { useQueueStore } from '../queueStore';
 
 export default function HistoryPage() {
-  const { t } = useTranslation();
-  const [history, setHistory] = React.useState<HistoryResponse | null>(null);
-  const [loading, setLoading] = React.useState(true);
-  const [error, setError] = React.useState<string | null>(null);
-  const [page, setPage] = React.useState(1);
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const addToQueue = useQueueStore((state) => state.addToQueue);
 
-  const fetchHistory = React.useCallback(async (pageNum: number) => {
-    try {
-      setLoading(true);
-      const response = await apiRequest<unknown>(`/user/last-played?page=${pageNum}&pageSize=50`);
-      const { items, meta } = unwrapApiPage<HistoryItem>(response.data);
-      setHistory({
-        data: items,
-        meta: meta ?? {
-          totalCount: items.length,
-          pageSize: 50,
-          currentPage: pageNum,
-          totalPages: 1,
-          hasNext: false,
-          hasPrevious: false,
-        },
-      });
-    } catch (err) {
-      setError(getErrorMessage(err, 'Failed to load history'));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const load = useCallback(
+    async (params: { limit: number; cursor?: string }, signal: AbortSignal) => {
+      const page = await melodeeApi.history({ limit: params.limit, cursor: params.cursor }, signal);
+      return { items: page.items, nextCursor: page.nextCursor ?? null };
+    },
+    [],
+  );
 
-  React.useEffect(() => {
-    fetchHistory(page);
-  }, [page, fetchHistory]);
+  const { items, loading, loadingMore, error, hasMore, loadMore, reload } = useMelodeeCursorList<WireHistoryEvent>({
+    load,
+    pageSize: 50,
+  });
 
-  const handlePlayAgain = (item: HistoryItem) => {
-    addToQueue(toQueueSong(item.song));
+  const handlePlayAgain = (event: WireHistoryEvent) => {
+    addToQueue(toQueueSong(songFromCatalog({ id: event.trackId, title: event.title, favorite: false })));
   };
 
-  const handleSongClick = (songId: string) => {
-    navigate(`/songs/${songId}`);
+  const relativeTime = (millis: number): string => {
+    const seconds = Math.round((millis - Date.now()) / 1000);
+    const formatter = new Intl.RelativeTimeFormat(i18n.language, { numeric: 'auto' });
+    if (Math.abs(seconds) < 60) return formatter.format(seconds, 'second');
+    const minutes = Math.round(seconds / 60);
+    if (Math.abs(minutes) < 60) return formatter.format(minutes, 'minute');
+    const hours = Math.round(minutes / 60);
+    if (Math.abs(hours) < 24) return formatter.format(hours, 'hour');
+    const days = Math.round(hours / 24);
+    if (Math.abs(days) < 30) return formatter.format(days, 'day');
+    return new Date(millis).toLocaleDateString();
   };
 
-  const formatTimestamp = (timestamp: string) => {
-    const date = new Date(timestamp);
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    const diffMins = Math.floor(diffMs / 60000);
-    const diffHours = Math.floor(diffMs / 3600000);
-    const diffDays = Math.floor(diffMs / 86400000);
-
-    if (diffMins < 1) return 'Just now';
-    if (diffMins < 60) return `${diffMins}m ago`;
-    if (diffHours < 24) return `${diffHours}h ago`;
-    if (diffDays < 7) return `${diffDays}d ago`;
-    return date.toLocaleDateString();
-  };
-
-  const formatDuration = (ms: number) => {
-    const mins = Math.floor(ms / 60000);
-    const secs = Math.floor((ms % 60000) / 1000);
-    return `${mins}:${secs.toString().padStart(2, '0')}`;
-  };
-
-  if (loading && !history) {
-    return (
-      <Box>
-        <Typography variant="h4" gutterBottom>{t('nav.history')}</Typography>
-        <List>
-          {Array.from({ length: 10 }).map((_, i) => (
-            <React.Fragment key={i}>
-              <ListItem alignItems="flex-start">
-                <ListItemAvatar>
-                  <Skeleton variant="rectangular" width={56} height={56} />
-                </ListItemAvatar>
-                <ListItemText
-                  primary={<Skeleton variant="text" width="40%" />}
-                  secondary={<Skeleton variant="text" width="60%" />}
-                />
-              </ListItem>
-              <Divider variant="inset" component="li" />
-            </React.Fragment>
-          ))}
-        </List>
-      </Box>
-    );
-  }
+  const header = (
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 3 }}>
+      <AccessTime color="primary" />
+      <Typography variant="h4">{t('nav.history')}</Typography>
+    </Box>
+  );
 
   if (error) {
     return (
       <Box>
-        <Typography variant="h4" gutterBottom>{t('nav.history')}</Typography>
-        <Typography color="error">{error}</Typography>
+        {header}
+        <ErrorState message={error} onRetry={reload} fullPage={false} />
       </Box>
     );
   }
 
   return (
     <Box>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 3 }}>
-        <AccessTime color="primary" />
-        <Typography variant="h4">{t('nav.history')}</Typography>
-      </Box>
+      {header}
 
-      {!history?.data || history.data.length === 0 ? (
+      {loading ? (
+        <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
+          <CircularProgress />
+        </Box>
+      ) : items.length === 0 ? (
         <Typography color="text.secondary">{t('history.empty')}</Typography>
       ) : (
         <>
           <List>
-            {history.data.map((item: HistoryItem) => (
-              <React.Fragment key={item.id}>
+            {items.map((event) => (
+              <React.Fragment key={event.id}>
                 <ListItem
                   alignItems="flex-start"
-                  sx={{ cursor: 'pointer' }}
                   secondaryAction={
-                    <Tooltip title="Play again">
-                      <IconButton aria-label={t('history.playAgain')} edge="end" onClick={() => handlePlayAgain(item)}>
+                    <Tooltip title={t('history.playAgain')}>
+                      <IconButton aria-label={t('history.playAgain')} edge="end" onClick={() => handlePlayAgain(event)}>
                         <PlayArrow />
                       </IconButton>
                     </Tooltip>
                   }
                 >
-                  <ListItemAvatar
-                    onClick={() => handleSongClick(item.song.id)}
-                    sx={{ cursor: 'pointer' }}
-                  >
-                    <Avatar
-                      variant="square"
-                      src={item.song.thumbnailUrl || item.song.imageUrl}
-                      sx={{ width: 56, height: 56, mr: 2 }}
-                    >
-                      <Album />
-                    </Avatar>
+                  <ListItemAvatar onClick={() => navigate(`/songs/${event.trackId}`)} sx={{ cursor: 'pointer' }}>
+                    <CoverArt
+                      src={catalogArtworkUrl('track', event.trackId)}
+                      alt={event.title}
+                      size={56}
+                      kind="track"
+                    />
                   </ListItemAvatar>
                   <ListItemText
-                    onClick={() => handleSongClick(item.song.id)}
+                    onClick={() => navigate(`/songs/${event.trackId}`)}
+                    sx={{ cursor: 'pointer' }}
+                    slotProps={{ primary: { component: 'div' }, secondary: { component: 'div' } }}
                     primary={
                       <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-                        {item.song.title}
+                        {event.title}
                       </Typography>
                     }
                     secondary={
-                      <Box>
-                        <Typography variant="body2" color="text.secondary">
-                          {item.song.artist?.name || 'Unknown Artist'}
-                        </Typography>
-                        <Box sx={{ display: 'flex', gap: 1, mt: 0.5 }}>
-                          <Chip
-                            size="small"
-                            label={formatTimestamp(item.playedAt)}
-                            icon={<AccessTime />}
-                          />
-                          <Chip
-                            size="small"
-                            label={formatDuration(item.duration || item.song.durationMs)}
-                            variant="outlined"
-                          />
-                        </Box>
+                      <Box sx={{ display: 'flex', gap: 1, mt: 0.5, flexWrap: 'wrap' }}>
+                        <Chip size="small" label={relativeTime(event.occurredAtMillis)} icon={<AccessTime />} />
+                        <Chip size="small" label={formatDuration(event.playedMillis)} variant="outlined" />
+                        {event.source && <Chip size="small" label={event.source} variant="outlined" />}
                       </Box>
                     }
                   />
@@ -191,14 +142,11 @@ export default function HistoryPage() {
             ))}
           </List>
 
-          {history.meta && history.meta.totalPages > 1 && (
+          {hasMore && (
             <Box sx={{ display: 'flex', justifyContent: 'center', mt: 3 }}>
-              <Pagination
-                count={history.meta.totalPages}
-                page={page}
-                onChange={(_, newPage) => setPage(newPage)}
-                color="primary"
-              />
+              <Button variant="outlined" onClick={loadMore} disabled={loadingMore}>
+                {loadingMore ? t('catalog.loadingMore') : t('catalog.loadMore')}
+              </Button>
             </Box>
           )}
         </>

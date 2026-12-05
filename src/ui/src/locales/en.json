@@ -761,7 +761,10 @@
   },
   "recommendations": {
     "empty": "No recommendations available. Play more music to get personalized recommendations!",
-    "playNow": "Play now"
+    "playNow": "Play now",
+    "hint": "Based on the tracks you have played.",
+    "playAll": "Play all",
+    "loadError": "Failed to load recommendations."
   },
   "profile": {
     "account": "Account details",

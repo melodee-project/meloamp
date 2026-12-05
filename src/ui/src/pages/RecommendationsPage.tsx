@@ -1,120 +1,74 @@
-import React from 'react';
+/**
+ * Recommendations from the server's autoplay policy.
+ *
+ * `GET /api/v1/playback/autoplay` is seeded by the caller's listening history
+ * when no track seed is supplied — which is exactly a "based on what you played"
+ * recommendation. The legacy `/recommendations` path answers 403 against the
+ * CMA server.
+ */
+
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Box, Button, CircularProgress, Typography } from '@mui/material';
+
+import SongCard from '../components/SongCard';
+import ErrorState from '../components/ErrorState';
+import { useApiEffect } from '../hooks/useApiEffect';
 import { getErrorMessage } from '../utils/errors';
-import {
-  Box,
-  Typography,
-  Card,
-  CardContent,
-  CardMedia,
-  CardActionArea,
-  Chip,
-  Skeleton,
-  IconButton,
-  Tooltip,
-} from '@mui/material';
-import { PlayArrow, Album, Person, MusicNote } from '@mui/icons-material';
-import { apiRequest } from '../api';
-import { RecommendationsResponse, RecommendationItem, Song } from '../apiModels';
-import { useNavigate } from 'react-router-dom';
+import { melodeeApi } from '../melodee/api';
+import { songFromCatalog } from '../melodee/catalogView';
 import { toQueueSong } from '../components/toQueueSong';
 import { useQueueStore } from '../queueStore';
+import type { Song } from '../apiModels';
 
 export default function RecommendationsPage() {
   const { t } = useTranslation();
-  const [recommendations, setRecommendations] = React.useState<RecommendationsResponse | null>(null);
-  const [loading, setLoading] = React.useState(true);
-  const [error, setError] = React.useState<string | null>(null);
-  type RecommendationResponsePayload =
-    | RecommendationsResponse
-    | { data: RecommendationsResponse }
-    | { data: { data: RecommendationsResponse } }
-    | { recommendations: RecommendationItem[]; category: string | null };
-  const navigate = useNavigate();
-  const addToQueue = useQueueStore((state) => state.addToQueue);
+  const playNow = useQueueStore((state) => state.playNow);
+  const [songs, setSongs] = useState<Song[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [refetchToken, setRefetchToken] = useState(0);
 
-  React.useEffect(() => {
-    const fetchRecommendations = async () => {
+  useApiEffect(
+    async (signal) => {
+      setLoading(true);
+      setError(null);
       try {
-        setLoading(true);
-        const response = await apiRequest<RecommendationResponsePayload>('/recommendations');
-        let recs: RecommendationsResponse | null = null;
-        const payload = response.data as RecommendationResponsePayload;
-        if (payload && typeof payload === 'object' && 'recommendations' in payload) {
-          recs = payload as RecommendationsResponse;
-        } else if (
-          payload &&
-          typeof payload === 'object' &&
-          'data' in payload &&
-          payload.data &&
-          typeof payload.data === 'object' &&
-          'recommendations' in (payload.data as Record<string, unknown>)
-        ) {
-          const nested = payload.data as RecommendationsResponse;
-          recs = nested;
-        }
-        setRecommendations(recs);
-      } catch (err) {
-        setError(getErrorMessage(err, 'Failed to load recommendations'));
+        const page = await melodeeApi.autoplay(undefined, 50, signal);
+        if (signal.aborted) return;
+        setSongs(page.items.map((track) => songFromCatalog(track)));
+      } catch (cause) {
+        if (signal.aborted) return;
+        setError(getErrorMessage(cause, t('recommendations.loadError', 'Failed to load recommendations.')));
       } finally {
-        setLoading(false);
+        if (!signal.aborted) setLoading(false);
       }
-    };
-    fetchRecommendations();
-  }, []);
+    },
+    [refetchToken, t],
+  );
 
-  const handleItemClick = (item: RecommendationItem) => {
-    if (item.type === 'Artist') {
-      navigate(`/artists/${item.id}`);
-    } else if (item.type === 'Album') {
-      navigate(`/albums/${item.id}`);
-    } else if (item.type === 'Song') {
-      navigate(`/songs/${item.id}`);
-    }
-  };
-
-  const handlePlaySong = async (item: RecommendationItem) => {
-    if (item.type === 'Song') {
-      try {
-        const response = await apiRequest<Song | { data: Song }>(`/songs/${item.id}`);
-        if (response.data) {
-          if ('id' in response.data && 'title' in response.data) {
-            addToQueue(toQueueSong(response.data));
-          }
-        }
-      } catch (err) {
-        console.error('Failed to play song:', err);
-      }
-    }
-  };
-
-  const getTypeIcon = (type: string) => {
-    switch (type) {
-      case 'Artist':
-        return <Person />;
-      case 'Album':
-        return <Album />;
-      case 'Song':
-        return <MusicNote />;
-      default:
-        return <MusicNote />;
-    }
-  };
+  const header = (
+    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 3, gap: 2, flexWrap: 'wrap' }}>
+      <Box>
+        <Typography variant="h4">{t('nav.recommendations')}</Typography>
+        <Typography variant="body2" color="text.secondary">
+          {t('recommendations.hint', 'Based on the tracks you have played.')}
+        </Typography>
+      </Box>
+      {songs.length > 0 && (
+        <Button variant="contained" onClick={() => playNow(songs.map(toQueueSong))}>
+          {t('recommendations.playAll', 'Play all')}
+        </Button>
+      )}
+    </Box>
+  );
 
   if (loading) {
     return (
       <Box>
-        <Typography variant="h4" gutterBottom>{t('nav.recommendations')}</Typography>
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
-          {Array.from({ length: 12 }).map((_, i) => (
-            <Card key={i} sx={{ width: 220 }}>
-              <Skeleton variant="rectangular" height={140} />
-              <CardContent>
-                <Skeleton variant="text" />
-                <Skeleton variant="text" width="60%" />
-              </CardContent>
-            </Card>
-          ))}
+        {header}
+        <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
+          <CircularProgress />
         </Box>
       </Box>
     );
@@ -123,65 +77,26 @@ export default function RecommendationsPage() {
   if (error) {
     return (
       <Box>
-        <Typography variant="h4" gutterBottom>{t('nav.recommendations')}</Typography>
-        <Typography color="error">{error}</Typography>
+        {header}
+        <ErrorState message={error} onRetry={() => setRefetchToken((token) => token + 1)} fullPage={false} />
       </Box>
     );
   }
 
   return (
     <Box>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-        <Typography variant="h4">{t('nav.recommendations')}</Typography>
-        {recommendations?.category && (
-          <Chip label={recommendations.category} color="primary" variant="outlined" />
-        )}
-      </Box>
-
-      {recommendations?.recommendations.length === 0 ? (
+      {header}
+      {songs.length === 0 ? (
         <Typography color="text.secondary">{t('recommendations.empty')}</Typography>
       ) : (
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
-          {recommendations?.recommendations.map((item) => (
-            <Card key={item.id} sx={{ width: 220, display: 'flex', flexDirection: 'column' }}>
-              <CardActionArea onClick={() => handleItemClick(item)}>
-                <CardMedia
-                  component="img"
-                  height="140"
-                  image={item.imageUrl || '/placeholder.png'}
-                  alt={item.name}
-                  sx={{ objectFit: 'cover' }}
-                />
-                <CardContent sx={{ flexGrow: 1 }}>
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
-                    {getTypeIcon(item.type)}
-                    <Chip label={item.type} size="small" />
-                  </Box>
-                  <Typography variant="subtitle1" noWrap sx={{ fontWeight: 600 }}>
-                    {item.name}
-                  </Typography>
-                  {item.artist && (
-                    <Typography variant="body2" color="text.secondary" noWrap>
-                      {item.artist}
-                    </Typography>
-                  )}
-                  {item.reason && (
-                    <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
-                      {item.reason}
-                    </Typography>
-                  )}
-                </CardContent>
-              </CardActionArea>
-              {item.type === 'Song' && (
-                <Box sx={{ p: 1, pt: 0 }}>
-                  <Tooltip title="Play now">
-                    <IconButton aria-label={t('recommendations.playNow', 'Play now')} onClick={() => handlePlaySong(item)} color="primary">
-                      <PlayArrow />
-                    </IconButton>
-                  </Tooltip>
-                </Box>
-              )}
-            </Card>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, justifyContent: 'flex-start' }}>
+          {songs.map((song) => (
+            <Box
+              key={song.id}
+              sx={{ flex: '1 1 250px', maxWidth: 350, minWidth: 220, display: 'flex', justifyContent: 'center' }}
+            >
+              <SongCard song={song} />
+            </Box>
           ))}
         </Box>
       )}

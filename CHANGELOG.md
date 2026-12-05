@@ -18,6 +18,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   pages are tracked in `src/ui/src/melodee/README.md`.
 
 ### Fixed
+- Recommendations read `GET /api/v1/playback/autoplay` (history-seeded when no
+  track seed is given) instead of the removed `/recommendations` path (403).
+  The page lists the recommended tracks with the usual card actions and a
+  Play all control.
+- History reads `GET /api/v1/history` instead of the removed `/user/last-played`
+  path (403 against the CMA server). The page lists the account's **qualified**
+  plays, cursor-paged with Load more; per the server's play policy a play is
+  recorded after at least 30 seconds and 50% of the track, so shorter auditions
+  do not appear.
+- The now-playing rating and favorite controls save through the native
+  listener-state endpoints. They still called the removed `/songs/setrating` and
+  `/songs/starred` paths (403 against the CMA server), so clicking two stars or
+  the heart appeared to do nothing. The player also reads the track's current
+  listener state when a track becomes current instead of trusting the queue
+  snapshot.
 - Desktop startup tries another allowed port when the preferred port is occupied.
 - **First connection to a Melodee server no longer fails before sign-in.** The
   reachability probe read `GET /api/v1/capabilities`, which requires a bearer,
