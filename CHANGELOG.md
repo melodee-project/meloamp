@@ -18,6 +18,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   pages are tracked in `src/ui/src/melodee/README.md`.
 
 ### Fixed
+- Cached artwork no longer becomes a 502 Bad Gateway error when Melodee answers
+  `304 Not Modified`. The desktop relay preserves cache validation responses and
+  their validators while continuing to refuse redirects.
+- Artwork keeps the server's cache freshness and variation headers through the
+  relay and uses Chromium's persistent image cache. Covers in lists lazy-load
+  and decode asynchronously. A real Electron cache check verifies reuse across
+  restarts, conditional requests, changed ETags, and private `no-store` responses.
 - Removed remaining legacy API calls from My Library, search, genres, analytics,
   playlist details and queue saving, smart playlists and shares. Native playlist
   edits use entry IDs and revisions; dynamic playback follows evaluation cursors.

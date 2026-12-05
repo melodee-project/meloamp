@@ -109,3 +109,25 @@ or equalizer-preset API. Those screens explain the limitation or use existing
 local functionality. Account administration and playlist artwork are managed
 in the Melodee web administration interface; device sign-ins do not bypass
 interactive authorization requirements.
+
+## Artwork caching
+
+Artwork uses stable relay URLs and Electron's persistent Chromium HTTP cache.
+While a response is fresh under the server's `Cache-Control` policy, Chromium
+reuses its bytes without contacting the relay or Melodee, including after an app
+restart on the same shell origin. Once stale, it sends `If-None-Match`; a `304`
+reuses the stored bytes, while a changed ETag and `200` replace them. MeloAmp
+preserves `ETag`, `Last-Modified`, `Cache-Control`, `Date`, `Age`, `Expires` and
+`Vary` through the relay. Explicit reload cache directives are forwarded too.
+
+Melodee's current owner artwork routes advertise a five-minute freshness window;
+revision-addressed public variants can be immutable. The client honors the
+server's policy, including `private, no-store` for private playlist artwork.
+List covers lazy-load as they approach the viewport and decode asynchronously.
+
+`cd src/electron && yarn test:cache` launches the installed Electron runtime with
+an isolated temporary profile and fixture server. It checks persistent cache hits
+across restarts, ETag revalidation without re-downloading the image, changed
+artwork, and `no-store`. On Linux it uses the headless Ozone platform; Electron's
+system libraries must be installed. Ordinary `yarn test` and the Electron
+precheck run the relay's pure Node regression tests without a display server.

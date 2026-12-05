@@ -21,8 +21,8 @@
 //  - The configured base URL must be HTTPS, or plain HTTP only on a loopback or
 //    private-network host. Link-local/metadata addresses, credentials in the
 //    URL, paths, queries and fragments are all refused.
-//  - Redirects are never followed: a cross-origin 3xx is returned to the
-//    renderer verbatim, which refuses it.
+//  - Redirects are never followed: the renderer receives a relay error.
+//    A 304 cache validation response is passed through unchanged.
 //  - Only request headers the API actually consumes are forwarded; hop-by-hop
 //    headers are dropped.
 //  - Requests from a foreign browser origin are refused so the relay cannot be
@@ -83,6 +83,8 @@ const FORWARDED_REQUEST_HEADERS = Object.freeze([
   'range',
   'if-none-match',
   'if-modified-since',
+  'cache-control',
+  'pragma',
 ]);
 
 /** Response headers copied back to the renderer. */
@@ -94,6 +96,10 @@ const FORWARDED_RESPONSE_HEADERS = Object.freeze([
   'etag',
   'last-modified',
   'cache-control',
+  'date',
+  'age',
+  'expires',
+  'vary',
   'www-authenticate',
 ]);
 
@@ -433,8 +439,9 @@ function createMelodeeRelay({ load, save, loadTrust, saveTrust, loadToken, saveT
           const value = upstreamRes.headers[name];
           if (value !== undefined) copy[name] = value;
         }
-        // Never let a redirect be transparently resolved into another origin.
-        if (status >= 300 && status < 400) {
+        // A 304 tells the browser to reuse its cached bytes; it is not a
+        // redirect. Reject actual redirects so another origin is never followed.
+        if (status >= 300 && status < 400 && status !== 304) {
           upstreamRes.resume();
           return sendRelayError(res, 502, 'relay_redirect', 'Melodee server answered with a redirect');
         }

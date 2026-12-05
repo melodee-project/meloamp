@@ -217,8 +217,8 @@ export function catalogArtworkUrl(
  * Same-origin artwork URL.
  *
  * The contract hands out artwork as an API path (`/api/v1/artworks/{id}/{rev}/{size}`)
- * — re-pointed at the relay here so it stays same-origin. Artwork routes are
- * public, so an `<img>` needs no credential.
+ * — re-pointed at the relay here so it stays same-origin and retains a stable
+ * browser cache key. The relay supplies credentials for private artwork.
  */
 export function artworkUrlFor(artworkPath: string | null | undefined): string | null {
   if (!artworkPath) return null;

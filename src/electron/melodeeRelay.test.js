@@ -264,6 +264,65 @@ test('the relay streams ranges, forwards JSON bodies and reports unreachable ser
   }
 });
 
+test('cached artwork revalidation preserves 304, validators and cache policy', async () => {
+  const artwork = Buffer.from('cached artwork');
+  const etag = '"sha256:artwork"';
+  const lastModified = 'Sat, 05 Dec 2026 12:00:00 GMT';
+  const date = new Date().toUTCString();
+  const expires = new Date(Date.now() + 300_000).toUTCString();
+  const upstream = await startUpstream((req, res) => {
+    const unchanged = req.headers['if-none-match'] === etag;
+    res.writeHead(unchanged ? 304 : 200, {
+      etag,
+      'last-modified': lastModified,
+      'cache-control': 'public, max-age=300',
+      date,
+      age: '60',
+      expires,
+      vary: 'Accept',
+      ...(!unchanged ? { 'content-type': 'image/jpeg', 'content-length': artwork.length } : {}),
+    });
+    res.end(unchanged ? undefined : artwork);
+  });
+  const relay = createMelodeeRelay({ load: () => upstream.origin, save: () => {} });
+  const shell = await startShell(relay);
+  try {
+    for (const owner of ['release', 'artist', 'track', 'playlist']) {
+      const path = `${RELAY_API_BASE}/artworks/${owner}/owner-id`;
+      const initial = await call(shell.origin, path);
+      assert.equal(initial.status, 200);
+      assert.equal(initial.text, artwork.toString());
+      assert.equal(initial.headers.get('content-type'), 'image/jpeg');
+
+      const revalidated = await call(shell.origin, path, {
+        headers: {
+          'if-none-match': etag,
+          'if-modified-since': lastModified,
+          'cache-control': 'no-cache',
+          pragma: 'no-cache',
+        },
+      });
+      assert.equal(revalidated.status, 304, `${owner} cache hit must not become a gateway error`);
+      assert.equal(revalidated.text, '');
+      assert.equal(revalidated.headers.get('etag'), etag);
+      assert.equal(revalidated.headers.get('last-modified'), lastModified);
+      assert.equal(revalidated.headers.get('cache-control'), 'public, max-age=300');
+      assert.equal(revalidated.headers.get('date'), date);
+      assert.equal(revalidated.headers.get('age'), '60');
+      assert.equal(revalidated.headers.get('expires'), expires);
+      assert.equal(revalidated.headers.get('vary'), 'Accept');
+      const request = upstream.requests.at(-1);
+      assert.equal(request.headers['if-none-match'], etag);
+      assert.equal(request.headers['if-modified-since'], lastModified);
+      assert.equal(request.headers['cache-control'], 'no-cache');
+      assert.equal(request.headers.pragma, 'no-cache');
+    }
+  } finally {
+    await shell.close();
+    await upstream.close();
+  }
+});
+
 test('redirects from the server are never followed', async () => {
   const upstream = await startUpstream((req, res) => {
     res.writeHead(302, { location: 'https://elsewhere.example/api/v1/tracks' });

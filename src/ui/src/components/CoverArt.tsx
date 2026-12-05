@@ -4,6 +4,8 @@
  * The API serves artwork per owner, but an artist, track or playlist may simply
  * have no image yet. A broken `<img>` is worse than the placeholder, so a failed
  * load falls back to a neutral tile with a kind-appropriate icon.
+ * Stable source URLs use the browser's HTTP cache; lazy loading defers covers
+ * farther down long lists until they approach the viewport.
  */
 import React from 'react';
 import { Box, CardMedia, type SxProps, type Theme } from '@mui/material';
@@ -51,6 +53,8 @@ export default function CoverArt({
       component="img"
       image={src}
       alt={alt}
+      loading="lazy"
+      decoding="async"
       onClick={onClick}
       onError={() => setBroken(true)}
       sx={[{ ...base, objectFit: 'cover' }, ...extra]}

@@ -14,6 +14,7 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test helpers.test.js melodeeRelay.test.js strings.test.js",
+    "test:cache": "node --test artworkCache.test.js",
     "lint": "node --check main.js && node --check preload.js && node --check helpers.js && node --check melodeeRelay.js && node --check strings.js"
   },
   "keywords": [],

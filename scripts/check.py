@@ -430,7 +430,8 @@ def electron_commands() -> list[Command]:
     return [
         Command("Electron syntax", (node, "--check", "main.js"), ELECTRON_DIR),
         Command("Preload syntax", (node, "--check", "preload.js"), ELECTRON_DIR),
-        Command("Main-process helper tests", (node, "--test", "helpers.test.js", "strings.test.js"), ELECTRON_DIR),
+        Command("Relay syntax", (node, "--check", "melodeeRelay.js"), ELECTRON_DIR),
+        Command("Main-process helper and relay tests", (node, "--test", "helpers.test.js", "melodeeRelay.test.js", "strings.test.js"), ELECTRON_DIR),
     ]
 
 
