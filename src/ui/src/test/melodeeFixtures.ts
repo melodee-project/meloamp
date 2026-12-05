@@ -9,8 +9,12 @@
  */
 
 import type {
+  WireArtist,
+  WireArtistDetail,
   WireAuthCapabilities,
   WireCapabilities,
+  WireListeningStats,
+  WireRelease,
   WireDeviceCode,
   WireDeviceToken,
   WirePlaylist,
@@ -157,3 +161,76 @@ export function mockSearch(overrides: Partial<WireSearch> = {}): WireSearch {
 export function mockPlaylistImportResult(overrides: Partial<WirePlaylistImportResult> = {}): WirePlaylistImportResult {
   return { playlistId: 'playlist-1', revision: 2, entriesWritten: 1, replayed: false, ...overrides };
 }
+
+/** A small catalog for pages that only need to render something. */
+export const MOCK_ARTISTS: WireArtist[] = [
+  { id: 'artist-1', name: 'Artist One' },
+  { id: 'artist-2', name: 'Artist Two' },
+  { id: 'artist-3', name: 'Artist Three' },
+];
+
+export const MOCK_RELEASES: WireRelease[] = [
+  {
+    id: 'release-1',
+    title: 'Album One',
+    kind: 'album',
+    classification: 'album',
+    originalYear: 2024,
+    revision: 1,
+    mainArtist: { id: 'artist-1', name: 'Artist One' },
+  },
+  {
+    id: 'release-2',
+    title: 'Album Two',
+    kind: 'album',
+    classification: 'album',
+    originalYear: 2023,
+    revision: 1,
+    mainArtist: { id: 'artist-2', name: 'Artist Two' },
+  },
+];
+
+/** A release detail with two memberships, for the album play action. */
+export const MOCK_RELEASE_DETAIL = {
+  ...MOCK_RELEASES[0]!,
+  tracks: [
+    { id: 'membership-1', discNumber: 1, isAddition: false, position: 1, track: { id: 'track-1', title: 'Song One' } },
+    { id: 'membership-2', discNumber: 1, isAddition: false, position: 2, track: { id: 'track-2', title: 'Song Two' } },
+  ],
+};
+
+/** Bare track rows for the songs page. */
+export const MOCK_TRACKS = [
+  { id: 'track-1', title: 'Song One', durationMs: 180_000, favorite: false },
+  { id: 'track-2', title: 'Song Two', durationMs: 200_000, favorite: true },
+];
+
+/** Artist detail with one release, for the artist page. */
+export const MOCK_ARTIST_DETAIL: WireArtistDetail = {
+  id: 'artist-1',
+  name: 'Artist One',
+  kind: 'group',
+  aliases: [],
+  releaseCount: 1,
+  trackCreditCount: 2,
+  revision: 1,
+  sortName: 'Artist One',
+  releases: { items: MOCK_RELEASES, nextCursor: undefined },
+};
+
+/** Track detail used by the song page. */
+export const MOCK_TRACK_DETAIL = {
+  ...mockTrackDetail(),
+  title: 'Song One',
+};
+
+export const MOCK_LISTENING_STATS: WireListeningStats = {
+  fromMillis: 1_700_000_000_000,
+  toMillis: 1_700_086_400_000,
+  timezone: 'UTC',
+  days: [],
+  topArtists: [],
+  topReleases: [],
+  topTracks: [],
+  totals: { plays: 42, playedMillis: 7_200_000, distinctArtists: 3, distinctReleases: 2, distinctTracks: 10 },
+};

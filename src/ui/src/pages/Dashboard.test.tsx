@@ -1,6 +1,7 @@
 import React from 'react';
 import Dashboard from './Dashboard';
-import { setupApiMock, cleanupApiMock, getMockApi } from '../test/apiMock';
+import { setupApiMock, cleanupApiMock } from '../test/apiMock';
+import { relayJson, setupRelayFetchMock } from '../test/relayFetchMock';
 import * as testUtils from '../test/testUtils';
 
 function renderDashboard() {
@@ -17,24 +18,21 @@ describe('Dashboard', () => {
     cleanupApiMock();
   });
 
-  test('renders listener content when system stats are forbidden', async () => {
-    // Listener accounts are not administrators; the frozen API answers
-    // `403 FORBIDDEN` for `/system/stats` and that must not hide the dashboard.
-    getMockApi().onGet('/system/stats').reply(403, { code: 'FORBIDDEN', message: 'Forbidden' });
-
+  test('renders the catalog sections from the native API', async () => {
     renderDashboard();
 
     expect(await testUtils.screen.findByText('Recent Artists')).toBeInTheDocument();
-    expect(await testUtils.screen.findByText('Artist One')).toBeInTheDocument();
+    expect((await testUtils.screen.findAllByText('Artist One')).length).toBeGreaterThan(0);
     expect(testUtils.screen.queryByText('Something went wrong')).toBeNull();
   });
 
-  test('still surfaces unexpected failures loading the dashboard', async () => {
-    getMockApi().onGet('/system/stats').reply(500, { message: 'Server Error' });
+  test('surfaces catalog failures instead of rendering an empty page', async () => {
+    setupRelayFetchMock({
+      'GET /artists': () => relayJson(500, { error: { code: 'internal', message: 'Server Error' } }),
+    });
 
     renderDashboard();
 
     expect(await testUtils.screen.findByRole('alert')).toBeInTheDocument();
-    expect(testUtils.screen.getByText('Something went wrong')).toBeInTheDocument();
   });
 });

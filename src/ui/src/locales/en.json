@@ -343,7 +343,12 @@
   "statistic": {
     "songsPlayed": "Songs Played",
     "artistsLiked": "Artists Liked",
-    "albumsLiked": "Albums Liked"
+    "albumsLiked": "Albums Liked",
+    "plays": "Plays",
+    "hours": "Hours",
+    "artists": "Artists",
+    "albums": "Albums",
+    "songs": "Songs"
   },
   "albumDetail": {
     "artist": "Artist",
@@ -355,7 +360,9 @@
     "genres": "Genres",
     "loadError": "Failed to load album.",
     "loadingTracks": "Loading songs...",
-    "playAlbum": "Play Album"
+    "playAlbum": "Play Album",
+    "kind": "Type",
+    "classification": "Classification"
   },
   "artistDetail": {
     "albums": "Albums",
@@ -376,7 +383,8 @@
     "lastPlayed": "Last Played",
     "playCount": "Play Count",
     "rating": "Rating",
-    "toggleDirection": "Toggle sort direction"
+    "toggleDirection": "Toggle sort direction",
+    "year": "Year"
   },
   "playlistDetail": {
     "createdBy": "Created by",
@@ -832,5 +840,10 @@
     "codeDenied": "The sign-in was declined on the server.",
     "newCode": "Get a new code",
     "signInInterrupted": "Sign-in did not complete. Try again."
+  },
+  "catalog": {
+    "loadMore": "Load more",
+    "loadingMore": "Loading more…",
+    "loadedCount": "{{total}} loaded"
   }
 }

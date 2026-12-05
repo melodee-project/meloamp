@@ -1,8 +1,9 @@
 import React from 'react';
-import { Box, Typography, Card, CardMedia, CardContent } from '@mui/material';
+import { Box, Typography, Card, CardContent } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
 import { Artist } from '../apiModels';
 import { useTranslation } from 'react-i18next';
+import CoverArt from './CoverArt';
 
 export default function ArtistCard({ artist, compact }: { artist: Artist; compact?: boolean }) {
   const navigate = useNavigate();
@@ -18,11 +19,11 @@ export default function ArtistCard({ artist, compact }: { artist: Artist; compac
       onClick={() => navigate(`/artists/${artist.id}`)}
     >
       <Box sx={{ width: imageSize, height: imageSize, display: 'flex', alignItems: 'center', justifyContent: 'center', mt: 2 }}>
-        <CardMedia
-          component="img"
-          sx={{ width: imageSize, height: imageSize, objectFit: 'cover', borderRadius: 1 }}
-          image={artist.imageUrl || artist.thumbnailUrl}
+        <CoverArt
+          src={artist.imageUrl || artist.thumbnailUrl}
           alt={artist.name}
+          size={imageSize}
+          kind="artist"
         />
       </Box>
       <CardContent sx={{ width: '100%', textAlign: 'center' }}>

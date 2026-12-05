@@ -13,7 +13,19 @@
  */
 
 import { vi } from 'vitest';
-import { MOCK_AUTH_CAPABILITIES, MOCK_CAPABILITIES, MOCK_DEVICE_CODE } from './melodeeFixtures';
+import {
+  MOCK_ARTISTS,
+  MOCK_ARTIST_DETAIL,
+  MOCK_AUTH_CAPABILITIES,
+  MOCK_CAPABILITIES,
+  MOCK_DEVICE_CODE,
+  MOCK_LISTENING_STATS,
+  MOCK_RELEASE_DETAIL,
+  MOCK_RELEASES,
+  MOCK_TRACKS,
+  MOCK_TRACK_DETAIL,
+  mockPage,
+} from './melodeeFixtures';
 
 /** A Melodee device-code response; the long interval keeps tests from polling. */
 export const RELAY_DEVICE_CODE = MOCK_DEVICE_CODE;
@@ -79,6 +91,20 @@ export function setupRelayFetchMock(overrides: Record<string, (init?: RequestIni
       return jsonResponse(200, {
         error: { code: 'authorization_pending', message: 'The user has not entered the code yet.' },
       });
+    }
+    // Native catalog pages used by the migrated browse/dashboard screens.
+    if (method === 'GET' && pathname === '/artists') return jsonResponse(200, mockPage(MOCK_ARTISTS));
+    if (method === 'GET' && pathname === '/releases') return jsonResponse(200, mockPage(MOCK_RELEASES));
+    if (method === 'GET' && pathname === '/tracks') return jsonResponse(200, mockPage(MOCK_TRACKS));
+    if (method === 'GET' && pathname === '/playlists') return jsonResponse(200, { items: [], nextCursor: null });
+    if (method === 'GET' && pathname === '/stats/listening') return jsonResponse(200, MOCK_LISTENING_STATS);
+    if (method === 'GET' && pathname === '/artists/artist-1') return jsonResponse(200, MOCK_ARTIST_DETAIL);
+    if (method === 'GET' && pathname === '/tracks/track-1/listener-state') {
+      return jsonResponse(200, { favorite: false, rating: 0, disliked: false });
+    }
+    if (method === 'GET' && pathname === '/tracks/track-1') return jsonResponse(200, MOCK_TRACK_DETAIL);
+    if (method === 'GET' && pathname === `/releases/${MOCK_RELEASES[0]!.id}`) {
+      return jsonResponse(200, MOCK_RELEASE_DETAIL);
     }
     if (path.endsWith('/auth/principal')) {
       return jsonResponse(200, {

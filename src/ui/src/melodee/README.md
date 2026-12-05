@@ -77,10 +77,30 @@ application only when a credential exists, so no page can fire a request that
 would answer 401. `pages/MelodeeSetupPage.tsx` changes the server, re-authenticates
 and signs out.
 
-## Still to migrate
+## Migration status
 
-`../apiRoutes.ts` and the pages still speak the previous API's path and response
-vocabulary (`/songs`, `/system/stats`, `{ data, meta }`). Melodee answers
-`/tracks`, `/releases`, paged `{ items, nextCursor }` and `{ data, meta }` only
-for views. Migrate page by page onto `melodee/api.ts` plus `view.ts`; the
-transport, credential and gate already work.
+Migrated onto `melodee/api.ts` (no legacy paths):
+
+- `pages/Dashboard.tsx` — catalog lists plus `/stats/listening`.
+- `pages/BrowseArtists.tsx`, `BrowseAlbums.tsx`, `BrowseSongs.tsx` — cursor-paged
+  `/artists`, `/releases` and `/tracks`, with a Load more control.
+- `detailViews/ArtistDetailView.tsx`, `AlbumDetailView.tsx`, `SongDetailView.tsx`
+  — `/artists/{id}`, `/releases/{id}`, `/tracks/{id}` and listener state.
+- `pages/PlaylistManager.tsx` (list) and `components/PlaylistPickerDialog.tsx`.
+- Listener actions in `SongCard`, `MiniSongCard`, `AlbumCard`.
+
+`catalogView.ts` maps wire rows onto the cards' existing models. Covers come from
+the API's owner-addressable artwork route (`/api/v1/artworks/{owner_kind}/{owner_id}`,
+added to the native API for artist, release, track and playlist owners); the
+client reaches it through the relay as `/relay/api/v1/artworks/...`. Catalog
+counts and sort parameters are still not published, so `Songs` rows show no
+artist or release names from a bare `/tracks` row.
+
+Still on the previous API vocabulary (`../api.ts`, `../apiRoutes.ts`):
+`PlaylistDetailView`, `SearchPage`, `SearchAdvancedPage`, `FavoritesPage`,
+`HistoryPage`, `GenresPage`, `RecommendationsPage`, `ChartsPage`,
+`SmartPlaylistsPage`, `SharesPage`, `RequestsPage`, `AdminUsersPage`,
+`ArtistLookupPage`, `PlaybackToolsPage`, `EqualizerPage`, `ThemesPage` and
+`PublicSharePage`. Several of those (equalizer presets, themes, playback
+backends, requests, admin accounts) have no public CMA equivalent; they need a
+product decision rather than a mechanical rewrite.

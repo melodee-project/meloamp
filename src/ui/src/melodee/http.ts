@@ -198,6 +198,20 @@ export function streamUrlFor(trackId: string): string {
 }
 
 /**
+ * Same-origin URL for an owner's current artwork.
+ *
+ * The native API serves `GET /api/v1/artworks/{owner_kind}/{owner_id}` for an
+ * Artist, Release, Track or Playlist, so a card that knows only the entity id
+ * can render a cover without an administrative inventory lookup.
+ */
+export function catalogArtworkUrl(
+  ownerKind: 'artist' | 'release' | 'track' | 'playlist',
+  ownerId: string,
+): string {
+  return `${RELAY_API_BASE}/artworks/${ownerKind}/${encodeURIComponent(ownerId)}`;
+}
+
+/**
  * Same-origin artwork URL.
  *
  * The contract hands out artwork as an API path (`/api/v1/artworks/{id}/{rev}/{size}`)

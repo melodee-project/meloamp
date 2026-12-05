@@ -31,19 +31,17 @@ describe('AlbumDetailView', () => {
   });
 
   test('shows loading state initially', () => {
-    renderWithProviders(<AlbumDetailView />, { route: '/albums/album-1' });
+    renderWithProviders(<AlbumDetailView />, { route: '/albums/release-1' });
     expect(screen.getByRole('progressbar')).toBeInTheDocument();
   });
 
   test('shows album name after loading', async () => {
-    renderWithProviders(<AlbumDetailView />, { route: '/albums/album-1' });
-    await waitFor(() => {
-      expect(screen.getByText('Album One')).toBeInTheDocument();
-    });
+    renderWithProviders(<AlbumDetailView />, { route: '/albums/release-1' });
+    expect((await screen.findAllByText('Album One')).length).toBeGreaterThan(0);
   });
 
   test('displays songs section after loading', async () => {
-    renderWithProviders(<AlbumDetailView />, { route: '/albums/album-1' });
+    renderWithProviders(<AlbumDetailView />, { route: '/albums/release-1' });
     await waitFor(() => {
       expect(screen.getByText('Songs')).toBeInTheDocument();
     });

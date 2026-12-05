@@ -1,12 +1,14 @@
 import React from 'react';
-import { Box, Typography, Card, CardMedia, CardContent } from '@mui/material';
+import { Box, Typography, Card, CardContent } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
-import { Album, Song } from '../apiModels';
-import api, { unwrapApiPage } from '../api';
+import { Album } from '../apiModels';
 import { useQueueStore } from '../queueStore';
+import { melodeeApi } from '../melodee/api';
+import { songFromMembership } from '../melodee/catalogView';
 import { PlayArrow } from '@mui/icons-material';
 import { toQueueSong } from './toQueueSong';
 import { useTranslation } from 'react-i18next';
+import CoverArt from './CoverArt';
 
 export default function AlbumCard({ album, compact }: { album: Album; compact?: boolean }) {
   const navigate = useNavigate();
@@ -22,14 +24,12 @@ export default function AlbumCard({ album, compact }: { album: Album; compact?: 
   const handlePlayAlbum = async (e: React.MouseEvent) => {
     e.stopPropagation();
     try {
-      const res = await api.get<{ data: Song[] }>(`/albums/${album.id}/songs`);
-      const songs = unwrapApiPage<Song>(res.data).items;
+      const release = await melodeeApi.release(album.id);
+      const songs = release.tracks.map((membership) => songFromMembership(membership, release));
       if (songs.length === 0) return;
-      // Map songs to include url property for the player
-      const queueSongs = songs.map(toQueueSong);
-      playNow(queueSongs); // Play the entire album at once
+      playNow(songs.map(toQueueSong));
     } catch {
-      // Optionally show error
+      // Playing an album is best-effort; the detail page reports failures.
     }
   };
 
@@ -43,12 +43,13 @@ export default function AlbumCard({ album, compact }: { album: Album; compact?: 
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
       >
-        <CardMedia
-          component="img"
-          sx={{ width: imageSize, height: imageSize, objectFit: 'cover', borderRadius: 1, cursor: 'pointer', filter: hovered ? 'brightness(0.7)' : 'none', transition: 'filter 0.2s' }}
-          image={album.imageUrl || album.thumbnailUrl}
+        <CoverArt
+          src={album.imageUrl || album.thumbnailUrl}
           alt={album.name}
+          size={imageSize}
+          kind="album"
           onClick={handlePlayAlbum}
+          sx={{ cursor: 'pointer', filter: hovered ? 'brightness(0.7)' : 'none', transition: 'filter 0.2s' }}
         />
         {hovered && (
           <Box sx={{

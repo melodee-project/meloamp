@@ -31,12 +31,12 @@ describe('SongDetailView', () => {
   });
 
   test('shows loading state initially', () => {
-    renderWithProviders(<SongDetailView />, { route: '/songs/song-1' });
+    renderWithProviders(<SongDetailView />, { route: '/songs/track-1' });
     expect(screen.getByRole('progressbar')).toBeInTheDocument();
   });
 
   test('shows song title after loading', async () => {
-    renderWithProviders(<SongDetailView />, { route: '/songs/song-1' });
+    renderWithProviders(<SongDetailView />, { route: '/songs/track-1' });
     await waitFor(() => {
       expect(screen.getByText('Song One')).toBeInTheDocument();
     });

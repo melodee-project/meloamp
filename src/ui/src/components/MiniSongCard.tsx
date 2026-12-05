@@ -7,7 +7,7 @@ import { Favorite, FavoriteBorder, ThumbDown, ThumbDownOffAlt, QueueMusic, SkipN
 import { useQueueStore } from '../queueStore';
 import { toQueueSong } from './toQueueSong';
 import { useTranslation } from 'react-i18next';
-import api from '../api';
+import { melodeeApi } from '../melodee/api';
 
 interface MiniSongCardProps {
   song: Song;
@@ -35,7 +35,8 @@ const MiniSongCard: React.FC<MiniSongCardProps> = ({ song, onClick }) => {
     const newVal = !favorite;
     try {
       debugLog('MiniSongCard', ` Toggling favorite for song ${song.id} to ${newVal}`);
-      await api.post(`/songs/starred/${song.id}/${newVal}`);
+      if (newVal) await melodeeApi.addFavorite(song.id);
+      else await melodeeApi.removeFavorite(song.id);
       setFavorite(newVal);
       // If starring, clear hated state
       if (newVal && hated) {
@@ -50,8 +51,9 @@ const MiniSongCard: React.FC<MiniSongCardProps> = ({ song, onClick }) => {
     e.stopPropagation();
     const newVal = !hated;
     try {
-      debugLog('MiniSongCard', ` Toggling hated for song ${song.id} to ${newVal}`);
-      await api.post(`/songs/hated/${song.id}/${newVal}`);
+      debugLog('MiniSongCard', ` Toggling disliked state for song ${song.id} to ${newVal}`);
+      if (newVal) await melodeeApi.setDislike(song.id);
+      else await melodeeApi.clearDislike(song.id);
       setHated(newVal);
       if (newVal) {
         setRating(0);
@@ -69,7 +71,8 @@ const MiniSongCard: React.FC<MiniSongCardProps> = ({ song, onClick }) => {
     const r = newValue ?? 0;
     try {
       debugLog('MiniSongCard', ` Setting rating for song ${song.id} to ${r}`);
-      await api.post(`/songs/setrating/${song.id}/${r}`);
+      if (r > 0) await melodeeApi.setRating(song.id, r);
+      else await melodeeApi.clearRating(song.id);
       setRating(r);
       // If rating > 0, clear hated
       if (r > 0 && hated) {

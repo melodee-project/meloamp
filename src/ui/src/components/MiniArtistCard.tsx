@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { Artist } from '../apiModels';
-import { Card, CardMedia, Typography, Box } from '@mui/material';
+import { Card, Typography, Box } from '@mui/material';
+import CoverArt from './CoverArt';
 
 export default function MiniArtistCard({ artist }: { artist: Artist }) {
   const navigate = useNavigate();
@@ -24,11 +25,12 @@ export default function MiniArtistCard({ artist }: { artist: Artist }) {
       title={artist.name}
     >
       <Box sx={{ width: 84, height: 84, display: 'flex', alignItems: 'center', justifyContent: 'center', mb: 1 }}>
-        <CardMedia
-          component="img"
-          sx={{ width: 84, height: 84, objectFit: 'cover', borderRadius: '50%' }}
-          image={artist.imageUrl || artist.thumbnailUrl}
+        <CoverArt
+          src={artist.imageUrl || artist.thumbnailUrl}
           alt={artist.name}
+          size={84}
+          kind="artist"
+          shape="circle"
         />
       </Box>
       <Typography

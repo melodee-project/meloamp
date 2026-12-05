@@ -1,20 +1,41 @@
+/**
+ * Home dashboard, read from the CMA API.
+ *
+ * The old page asked for administrator-only `/system/stats`, recent artists and
+ * albums from endpoints the native server does not have. It now uses the
+ * listener's own statistics (`/stats/listening`) and the catalog lists the
+ * native contract publishes; the sections keep their card layouts.
+ */
+
 import React, { useState } from 'react';
-import { Box, Typography, CircularProgress, IconButton } from '@mui/material';
-import { Statistic, Artist, Album, Playlist } from '../apiModels';
-import { apiRequest, unwrapApiPage, unwrapApiResponse } from '../api';
-import { useApiEffect } from '../hooks/useApiEffect';
-import ArtistCard from '../components/ArtistCard';
-import PlaylistCard from '../components/PlaylistCard';
-import StatisticCard from '../components/StatisticCard';
-import AlbumCard from '../components/AlbumCard';
+import { Box, CircularProgress, IconButton, Typography } from '@mui/material';
 import { ArrowBackIos, ArrowForwardIos, Refresh } from '@mui/icons-material';
 import { useTranslation } from 'react-i18next';
-import ErrorState from '../components/ErrorState';
-import { readUserSettings } from '../settings';
-import { getErrorMessage, getErrorStatus } from '../utils/errors';
 
-// Playlist Card
-// ...moved to components/PlaylistCard.tsx...
+import { Statistic, StatisticType, Artist, Album, Playlist } from '../apiModels';
+import ArtistCard from '../components/ArtistCard';
+import AlbumCard from '../components/AlbumCard';
+import PlaylistCard from '../components/PlaylistCard';
+import StatisticCard from '../components/StatisticCard';
+import ErrorState from '../components/ErrorState';
+import { useApiEffect } from '../hooks/useApiEffect';
+import { readUserSettings } from '../settings';
+import { getErrorMessage } from '../utils/errors';
+import { melodeeApi } from '../melodee/api';
+import { albumFromCatalog, artistFromCatalog, playlistFromCatalog } from '../melodee/catalogView';
+import type { WireListeningStats } from '../melodee/wire';
+
+/** Turn the listener's listening totals into the dashboard's stat cards. */
+function statisticsFrom(stats: WireListeningStats): Statistic[] {
+  const hours = Math.round((stats.totals.playedMillis / 3_600_000) * 10) / 10;
+  return [
+    { type: StatisticType.COUNT, title: 'plays', data: String(stats.totals.plays) },
+    { type: StatisticType.INFORMATION, title: 'hours', data: String(hours) },
+    { type: StatisticType.INFORMATION, title: 'artists', data: String(stats.totals.distinctArtists) },
+    { type: StatisticType.INFORMATION, title: 'albums', data: String(stats.totals.distinctReleases) },
+    { type: StatisticType.INFORMATION, title: 'songs', data: String(stats.totals.distinctTracks) },
+  ];
+}
 
 function Dashboard({ recentLimit }: { recentLimit?: number }) {
   const { t } = useTranslation();
@@ -25,38 +46,35 @@ function Dashboard({ recentLimit }: { recentLimit?: number }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refetchToken, setRefetchToken] = useState(0);
+  const limit = recentLimit ?? 10;
 
-  useApiEffect(async (signal) => {
-    setLoading(true);
-    setError(null);
-    try {
-      // `/system/stats` is administrator-only (the API answers `403 FORBIDDEN`
-      // for listener accounts), so its absence must not hide the rest of the
-      // dashboard. Any other failure still surfaces as a load error.
-      const statsRequest = apiRequest('/system/stats', { signal }).catch((err: unknown) => {
-        if (getErrorStatus(err) === 403) return null;
-        throw err;
-      });
-
-      const [statsRes, artistsRes, albumsRes, playlistsRes] = await Promise.all([
-        statsRequest,
-        apiRequest(`/artists/recent?limit=${recentLimit}`, { signal }),
-        apiRequest(`/albums/recent?limit=${recentLimit}`, { signal }),
-        apiRequest('/user/playlists', { signal }),
-      ]);
-      if (signal.aborted) return;
-
-      setStats(statsRes ? unwrapApiResponse<Statistic[]>(statsRes.data) ?? [] : []);
-      setRecentArtists(unwrapApiPage<Artist>(artistsRes.data).items);
-      setRecentAlbums(unwrapApiPage<Album>(albumsRes.data).items);
-      setPlaylists(unwrapApiPage<Playlist>(playlistsRes.data).items);
-    } catch (err) {
-      if (signal.aborted) return;
-      setError(getErrorMessage(err, t('dashboard.loadError', 'Failed to load dashboard data. Please try again.')));
-    } finally {
-      if (!signal.aborted) setLoading(false);
-    }
-  }, [recentLimit, refetchToken, t]);
+  useApiEffect(
+    async (signal) => {
+      setLoading(true);
+      setError(null);
+      try {
+        // Listening statistics are listener-scoped; the catalog lists are the
+        // only "recent" order the native contract currently offers.
+        const [statsResult, artistsPage, releasesPage, playlistsPage] = await Promise.all([
+          melodeeApi.listeningStats({ limit: 5 }, signal).catch(() => null),
+          melodeeApi.artists({ limit }, signal),
+          melodeeApi.releases({ limit }, signal),
+          melodeeApi.playlists({ limit: 10 }, signal),
+        ]);
+        if (signal.aborted) return;
+        setStats(statsResult ? statisticsFrom(statsResult) : null);
+        setRecentArtists(artistsPage.items.map(artistFromCatalog));
+        setRecentAlbums(releasesPage.items.map(albumFromCatalog));
+        setPlaylists(playlistsPage.items.map(playlistFromCatalog));
+      } catch (cause) {
+        if (signal.aborted) return;
+        setError(getErrorMessage(cause, t('dashboard.loadError', 'Failed to load dashboard data. Please try again.')));
+      } finally {
+        if (!signal.aborted) setLoading(false);
+      }
+    },
+    [limit, refetchToken, t],
+  );
 
   if (loading) return <Box sx={{ p: 4, textAlign: 'center' }}><CircularProgress /></Box>;
   if (error) return <ErrorState message={error} onRetry={() => setRefetchToken((token) => token + 1)} fullPage />;
@@ -65,33 +83,27 @@ function Dashboard({ recentLimit }: { recentLimit?: number }) {
     <Box sx={{ p: 3 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 3 }}>
         <Box sx={{ display: 'flex', flexWrap: 'wrap' }}>
-          {stats && stats.map((s, i) => <StatisticCard key={i} stat={s} />)}
+          {stats?.map((stat, index) => <StatisticCard key={index} stat={stat} />)}
         </Box>
         <IconButton
           aria-label={t('common.refresh')}
           onClick={() => setRefetchToken((token) => token + 1)}
-          sx={{ ml: 2, animation: loading ? 'spin 1s linear infinite' : 'none' }}
+          sx={{ ml: 2 }}
           disabled={loading}
         >
-          <Refresh sx={{
-            '@keyframes spin': {
-              '0%': { transform: 'rotate(0deg)' },
-              '100%': { transform: 'rotate(360deg)' },
-            },
-            animation: loading ? 'spin 1s linear infinite' : 'none',
-          }} />
+          <Refresh />
         </IconButton>
       </Box>
       <Typography variant="h5" gutterBottom>{t('dashboard.recentArtists')}</Typography>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, justifyContent: 'flex-start', mb: 3 }}>
-        {recentArtists.map(a => (
-          <ArtistCard key={a.id} artist={a} compact />
+        {recentArtists.map((artist) => (
+          <ArtistCard key={artist.id} artist={artist} compact />
         ))}
       </Box>
       <Typography variant="h5" gutterBottom>{t('dashboard.recentAlbums')}</Typography>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, justifyContent: 'flex-start', mb: 3 }}>
-        {recentAlbums.map(a => (
-          <AlbumCard key={a.id} album={a} compact />
+        {recentAlbums.map((album) => (
+          <AlbumCard key={album.id} album={album} compact />
         ))}
       </Box>
       <Typography variant="h5" gutterBottom>{t('dashboard.yourPlaylists')}</Typography>
@@ -102,7 +114,7 @@ function Dashboard({ recentLimit }: { recentLimit?: number }) {
   );
 }
 
-// Horizontal Infinite Scroll for Playlists
+// Horizontal scroller for playlists
 function PlaylistScroller({ playlists }: { playlists: Playlist[] }) {
   const { t } = useTranslation();
   const [start, setStart] = useState(0);
@@ -121,7 +133,9 @@ function PlaylistScroller({ playlists }: { playlists: Playlist[] }) {
         <ArrowBackIos />
       </IconButton>
       <Box sx={{ display: 'flex', overflowX: 'auto', flex: 1 }}>
-        {playlists.slice(start, start + visibleCount).map(p => <PlaylistCard key={p.id} playlist={p} />)}
+        {playlists.slice(start, start + visibleCount).map((playlist) => (
+          <PlaylistCard key={playlist.id} playlist={playlist} />
+        ))}
       </Box>
       <IconButton
         onClick={() => setStart(Math.min(max - visibleCount, start + visibleCount))}

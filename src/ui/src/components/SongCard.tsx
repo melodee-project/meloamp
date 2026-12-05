@@ -1,13 +1,14 @@
 import { debugLog, debugError } from '../debug';
 import React from 'react';
-import { Box, Typography, Card, CardMedia, CardContent, IconButton, Tooltip, Stack, Snackbar, Alert } from '@mui/material';
+import { Box, Typography, Card, CardContent, IconButton, Tooltip, Stack, Snackbar, Alert } from '@mui/material';
 import { Favorite, FavoriteBorder, ThumbDown, ThumbDownOffAlt, QueueMusic, SkipNext, PlaylistAdd } from '@mui/icons-material';
 import { Song } from '../apiModels';
 import { useNavigate } from 'react-router-dom';
 import { useQueueStore } from '../queueStore';
 import { toQueueSong } from './toQueueSong';
 import { useTranslation } from 'react-i18next';
-import api from '../api';
+import CoverArt from './CoverArt';
+import { melodeeApi } from '../melodee/api';
 import PlaylistPickerDialog from './PlaylistPickerDialog';
 
 interface SongCardProps {
@@ -63,7 +64,8 @@ const SongCardComponent = function SongCard({ song, maxWidth = 345, displaySongN
     const newVal = !favorite;
     try {
       debugLog('SongCard', ` Toggling favorite for song ${song.id} to ${newVal}`);
-      await api.post(`/songs/starred/${song.id}/${newVal}`);
+      if (newVal) await melodeeApi.addFavorite(song.id);
+      else await melodeeApi.removeFavorite(song.id);
       setFavorite(newVal);
       // If starring, clear hated state
       if (newVal && hated) {
@@ -80,8 +82,9 @@ const SongCardComponent = function SongCard({ song, maxWidth = 345, displaySongN
     e.stopPropagation();
     const newVal = !hated;
     try {
-      debugLog('SongCard', ` Toggling hated for song ${song.id} to ${newVal}`);
-      await api.post(`/songs/hated/${song.id}/${newVal}`);
+      debugLog('SongCard', ` Toggling disliked state for song ${song.id} to ${newVal}`);
+      if (newVal) await melodeeApi.setDislike(song.id);
+      else await melodeeApi.clearDislike(song.id);
       setHated(newVal);
       // If hating, clear favorite
       if (newVal && favorite) {
@@ -128,11 +131,12 @@ const SongCardComponent = function SongCard({ song, maxWidth = 345, displaySongN
         onMouseLeave={() => setHovered(false)}
       >
 
-        <CardMedia
-          component="img"
-          sx={{ width: 64, height: 64, objectFit: 'cover', borderRadius: 1, filter: hovered ? 'brightness(0.7)' : 'brightness(0.95)', transition: 'filter 0.2s' }}
-          image={song.imageUrl || song.thumbnailUrl}
+        <CoverArt
+          src={song.imageUrl || song.thumbnailUrl}
           alt={song.title}
+          size={64}
+          kind="track"
+          sx={{ filter: hovered ? 'brightness(0.7)' : 'brightness(0.95)', transition: 'filter 0.2s' }}
         />
         {hovered && (
           <Box sx={{

@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **The desktop client now reads the native CMA catalog.** Dashboard, artist /
+  release / track browse and detail pages, the playlist list and the playlist
+  picker use `melodee/api.ts` (`/artists`, `/releases`, `/tracks`, `/playlists`,
+  listener state) instead of the previous API paths. Cursor-paged catalogs use a
+  Load more control. Cards and detail views render covers from the API's
+  owner-addressable artwork route for artist, release, track and playlist
+  owners. Catalog counts and list sorting are still unpublished; the remaining
+  pages are tracked in `src/ui/src/melodee/README.md`.
+
 ### Fixed
 - Desktop startup tries another allowed port when the preferred port is occupied.
 - **First connection to a Melodee server no longer fails before sign-in.** The

@@ -37,9 +37,7 @@ describe('ArtistDetailView', () => {
 
   test('shows artist name after loading', async () => {
     renderWithProviders(<ArtistDetailView />, { route: '/artists/artist-1' });
-    await waitFor(() => {
-      expect(screen.getByText('Artist One')).toBeInTheDocument();
-    });
+    expect((await screen.findAllByText('Artist One')).length).toBeGreaterThan(0);
   });
 
   test('displays artist albums section', async () => {

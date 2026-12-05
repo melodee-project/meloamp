@@ -5,6 +5,7 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { setupApiMock, cleanupApiMock, getMockApi } from './test/apiMock';
+import { relayJson, setupRelayFetchMock } from './test/relayFetchMock';
 import { setupAuthenticatedUser, clearAuthentication } from './test/testUtils';
 import App from './App';
 import { updateUserSettings } from './settings';
@@ -185,18 +186,19 @@ describe('App Navigation', () => {
 describe('App Error Handling', () => {
   test('handles API errors gracefully during dashboard load', async () => {
     setupAuthenticatedUser();
-    
-    // Mock error responses for dashboard data
-    const mock = getMockApi();
-    mock.onGet('/system/stats').reply(500, { message: 'Server Error' });
-    
+
+    // The dashboard now reads the native catalog; fail that read.
+    setupRelayFetchMock({
+      'GET /artists': () => relayJson(500, { error: { code: 'internal', message: 'Server Error' } }),
+    });
+
     render(<App />);
-    
+
     // App should still render with error message displayed
     await waitFor(() => {
       expect(screen.getByText(/error/i)).toBeInTheDocument();
     });
-    
+
     // Navigation should still work
     expect(screen.getByRole('link', { name: /dashboard/i })).toBeInTheDocument();
   });

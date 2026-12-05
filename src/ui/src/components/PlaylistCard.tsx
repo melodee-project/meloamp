@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Typography, Card, CardMedia, CardContent } from '@mui/material';
+import { Box, Typography, Card, CardContent } from '@mui/material';
 import { Playlist, Song } from '../apiModels';
 import { useNavigate } from 'react-router-dom';
 import api, { unwrapApiPage } from '../api';
@@ -7,6 +7,7 @@ import { useQueueStore } from '../queueStore';
 import { PlayArrow } from '@mui/icons-material';
 import { toQueueSong } from './toQueueSong';
 import { useTranslation } from 'react-i18next';
+import CoverArt from './CoverArt';
 
 export default function PlaylistCard({ playlist, compact }: { playlist: Playlist; compact?: boolean }) {
   const navigate = useNavigate();
@@ -43,12 +44,13 @@ export default function PlaylistCard({ playlist, compact }: { playlist: Playlist
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
       >
-        <CardMedia
-          component="img"
-          sx={{ width: imageSize, height: imageSize, objectFit: 'cover', borderRadius: 1, cursor: 'pointer', filter: hovered ? 'brightness(0.7)' : 'none', transition: 'filter 0.2s' }}
-          image={playlist.imageUrl || playlist.thumbnailUrl}
+        <CoverArt
+          src={playlist.imageUrl || playlist.thumbnailUrl}
           alt={playlist.name}
+          size={imageSize}
+          kind="playlist"
           onClick={handlePlayPlaylist}
+          sx={{ cursor: 'pointer', filter: hovered ? 'brightness(0.7)' : 'none', transition: 'filter 0.2s' }}
         />
         {hovered && (
           <Box sx={{

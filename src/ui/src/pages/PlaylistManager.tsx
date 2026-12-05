@@ -19,7 +19,6 @@ import {
 import { Add, Delete, ImageOutlined } from '@mui/icons-material';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import api, { unwrapApiPage } from '../api';
 import { Playlist } from '../apiModels';
 import PlaylistCard from '../components/PlaylistCard';
 import { getErrorMessage } from '../utils/errors';
@@ -27,6 +26,7 @@ import { M3uEntry, parseM3u } from '../utils/m3u';
 import { stripStreamAuth } from '../utils/streamUrl';
 import { matchPlaylistEntries } from '../playlistImport';
 import { melodeeApi, newIdempotencyKey } from '../melodee/api';
+import { playlistFromCatalog } from '../melodee/catalogView';
 import { debugLog } from '../debug';
 
 // The contract accepts at most 9999 entries in one import document.
@@ -34,7 +34,7 @@ const MAX_IMPORT_ENTRIES = 9999;
 
 export default function PlaylistManager() {
   const navigate = useNavigate();
-  const [playlists, setPlaylists] = useState<Playlist[]>([]);
+  const [allPlaylists, setAllPlaylists] = useState<Playlist[]>([]);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -67,20 +67,27 @@ export default function PlaylistManager() {
   const fetchPlaylists = React.useCallback(async () => {
     setLoading(true);
     try {
-      const res = await api.get<unknown>('/user/playlists', { params: { page, pageSize: 20 } });
-      const result = unwrapApiPage<Playlist>(res.data);
-      setPlaylists(result.items);
-      setTotal(result.meta?.totalCount ?? result.items.length);
+      const pageData = await melodeeApi.playlists({ limit: 100 });
+      const mapped = pageData.items.map(playlistFromCatalog);
+      setAllPlaylists(mapped);
+      setTotal(mapped.length);
     } catch {
-      setLoading(false);
+      setAllPlaylists([]);
+      setTotal(0);
     } finally {
       setLoading(false);
     }
-  }, [page]);
+  }, []);
 
   useEffect(() => {
-    fetchPlaylists();
+    void fetchPlaylists();
   }, [fetchPlaylists]);
+
+  // The native list is cursor-paged and small enough to page in memory here.
+  const playlists = React.useMemo(
+    () => allPlaylists.slice((page - 1) * 20, page * 20),
+    [allPlaylists, page],
+  );
 
   // Image selection for new playlist
   const handleImageSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
