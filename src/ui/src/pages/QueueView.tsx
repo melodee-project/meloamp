@@ -1,7 +1,7 @@
 import React, { useRef, ReactElement, useState } from 'react';
 import { Box, Typography, IconButton, List, ListItem, ListItemAvatar, Avatar, ListItemText, Button, Dialog, DialogTitle, DialogContent, DialogActions, TextField, Snackbar, Alert } from '@mui/material';
-import { Delete, DragIndicator, ImageOutlined } from '@mui/icons-material';
-import api from '../api';
+import { Delete, DragIndicator } from '@mui/icons-material';
+import { melodeeApi, newIdempotencyKey } from '../melodee/api';
 import { useQueueStore, QueueState, Song } from '../queueStore';
 import { DragDropContext, Droppable, Draggable, DraggableProvided, DroppableProvided, DropResult } from '@hello-pangea/dnd';
 import { List as VirtualList, RowComponentProps } from 'react-window';
@@ -89,9 +89,7 @@ export default function QueueView() {
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
   const [playlistName, setPlaylistName] = useState('');
   const [isSaving, setIsSaving] = useState(false);
-  const [selectedImage, setSelectedImage] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const saveKey = useRef(newIdempotencyKey());
 
   // State for snackbar notifications
   const [snackbar, setSnackbar] = useState<{ open: boolean; message: string; severity: 'success' | 'error'; showUndo?: boolean }>({ 
@@ -199,47 +197,14 @@ export default function QueueView() {
 
   const handleOpenSaveDialog = () => {
     setPlaylistName('');
-    setSelectedImage(null);
-    setImagePreview(null);
+    saveKey.current = newIdempotencyKey();
     setSaveDialogOpen(true);
   };
 
   const handleCloseSaveDialog = () => {
     setSaveDialogOpen(false);
     setPlaylistName('');
-    setSelectedImage(null);
-    setImagePreview(null);
-  };
-
-  const handleImageSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (file) {
-      // Validate file type
-      if (!file.type.startsWith('image/')) {
-        setSnackbar({ open: true, message: t('queue.invalidImageType'), severity: 'error' });
-        return;
-      }
-      // Validate file size (max 5MB)
-      if (file.size > 5 * 1024 * 1024) {
-        setSnackbar({ open: true, message: t('queue.imageTooLarge'), severity: 'error' });
-        return;
-      }
-      setSelectedImage(file);
-      // Create preview URL
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setImagePreview(reader.result as string);
-      };
-      reader.readAsDataURL(file);
-    }
-  };
-
-  const handleRemoveImage = () => {
-    setSelectedImage(null);
-    setImagePreview(null);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-    }
+    saveKey.current = newIdempotencyKey();
   };
 
   const handleSaveAsPlaylist = async () => {
@@ -250,28 +215,12 @@ export default function QueueView() {
 
     setIsSaving(true);
     try {
-      const songIds = queue.map(song => song.id);
-      const response = await api.post('/playlists', {
-        name: playlistName.trim(),
-        comment: '',
-        isPublic: false,
-        songIds
+      await melodeeApi.importPlaylist({
+        mode: 'create',
+        idempotencyKey: saveKey.current,
+        playlist: { title: playlistName.trim(), kind: 'static', visibility: 'private' },
+        entries: queue.map((song) => ({ trackId: String(song.id) })),
       });
-
-      // Extract playlist ID from response - handle different response structures
-      const responseData = response.data as { data?: { id?: string }; id?: string } | undefined;
-      const playlistId = responseData?.data?.id || responseData?.id;
-      
-      // If an image was selected, upload it
-      if (selectedImage && playlistId) {
-        const formData = new FormData();
-        formData.append('file', selectedImage);
-        await api.post(`/playlists/${playlistId}/image`, formData, {
-          headers: {
-            'Content-Type': 'multipart/form-data'
-          }
-        });
-      }
 
       setSnackbar({ open: true, message: t('queue.saveSuccess'), severity: 'success' });
       handleCloseSaveDialog();
@@ -418,65 +367,7 @@ export default function QueueView() {
             sx={{ mb: 2 }}
           />
           
-          {/* Image picker */}
-          <Box sx={{ mt: 2 }}>
-            <Typography variant="subtitle2" sx={{ mb: 1 }}>
-              {t('queue.playlistImageLabel')}
-            </Typography>
-            <input
-              type="file"
-              accept="image/*"
-              onChange={handleImageSelect}
-              ref={fileInputRef}
-              style={{ display: 'none' }}
-              id="playlist-image-input"
-            />
-            {imagePreview ? (
-              <Box sx={{ position: 'relative', display: 'inline-block' }}>
-                <Box
-                  component="img"
-                  src={imagePreview}
-                  alt={t('queue.playlistImagePreview')}
-                  sx={{
-                    width: 150,
-                    height: 150,
-                    objectFit: 'cover',
-                    borderRadius: 2,
-                    border: '1px solid',
-                    borderColor: 'divider'
-                  }}
-                />
-                <IconButton aria-label={t('queue.removeImage', 'Remove image')}
-                  size="small"
-                  onClick={handleRemoveImage}
-                  sx={{
-                    position: 'absolute',
-                    top: -8,
-                    right: -8,
-                    bgcolor: 'background.paper',
-                    boxShadow: 1,
-                    '&:hover': { bgcolor: 'error.light', color: 'white' }
-                  }}
-                >
-                  <Delete fontSize="small" />
-                </IconButton>
-              </Box>
-            ) : (
-              <label htmlFor="playlist-image-input">
-                <Button
-                  variant="outlined"
-                  component="span"
-                  startIcon={<ImageOutlined />}
-                  disabled={isSaving}
-                >
-                  {t('queue.selectImage')}
-                </Button>
-              </label>
-            )}
-            <Typography variant="caption" sx={{ display: 'block', mt: 1, color: 'text.secondary' }}>
-              {t('queue.imageHint')}
-            </Typography>
-          </Box>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>{t('native.artworkUnavailable')}</Typography>
         </DialogContent>
         <DialogActions>
           <Button onClick={handleCloseSaveDialog} disabled={isSaving}>{t('common.cancel')}</Button>

@@ -1,7 +1,7 @@
 import { MutableRefObject, useEffect, useRef, useState } from 'react';
 
 import { EQUALIZER_BAND_COUNT } from '../types/settings';
-import { readUserSettings, updateUserSettings } from '../settings';
+import { readUserSettings, subscribeToUserSettings, updateUserSettings } from '../settings';
 
 export const EQ_BANDS = [60, 170, 350, 1000, 3500, 10000] as const;
 
@@ -27,6 +27,9 @@ const persistGains = (gains: number[]): void => {
 
 export function useEqualizer({ audioRef, src }: UseEqualizerDeps) {
   const [eqGains, setEqGains] = useState<number[]>(loadPersistedGains);
+  useEffect(() => subscribeToUserSettings((settings) => {
+    setEqGains((current) => current.every((gain, index) => gain === settings.equalizerGains[index]) ? current : settings.equalizerGains);
+  }), []);
   const audioCtx = useRef<AudioContext | null>(null);
   const sourceNode = useRef<MediaElementAudioSourceNode | null>(null);
   const eqNodes = useRef<BiquadFilterNode[]>([]);

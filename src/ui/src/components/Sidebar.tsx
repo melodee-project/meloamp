@@ -44,7 +44,7 @@ import {
   AccountCircle as ProfileIcon,
 } from '@mui/icons-material';
 import { useTranslation } from 'react-i18next';
-import { clearJwt } from '../api';
+import { clearSession } from '../melodee/session';
 import { User } from '../apiModels';
 import { activeNavItemSx, drawerPaperSx } from '../themes/chrome';
 
@@ -86,7 +86,7 @@ export default function Sidebar({ user, isOpen, onToggle, avatarRevision = 0 }: 
   );
 
   const handleLogout = () => {
-    clearJwt();
+    clearSession();
   };
 
   const toggleSection = (sectionId: string) => {

@@ -1,22 +1,13 @@
-/**
- * Smoke tests for pages that previously had no coverage.
- *
- * Goal: each page renders its primary success state, handles an empty payload,
- * and does not throw when the API returns an error. Deep behaviour is covered
- * by the page/component-specific suites.
- *
- * Every async test calls `settle()` so in-flight requests finish before the
- * test ends; otherwise pending `setState` calls leak into the next test.
- */
+/** Native page smoke coverage; deeper mutation tests live beside each feature. */
 import React from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { act, screen, waitFor } from '@testing-library/react';
-
 import { getMockApi, setupApiMock, cleanupApiMock } from './test/apiMock';
-import { createMockPaginatedResponse, createMockSong, render, testI18n } from './test/testUtils';
+import { createMockSong, render, testI18n } from './test/testUtils';
+import { relayJson, setupRelayFetchMock } from './test/relayFetchMock';
+import { MOCK_LISTENING_STATS } from './test/melodeeFixtures';
 import { RepeatMode, useQueueStore } from './queueStore';
 import { DEFAULT_SETTINGS } from './types/settings';
-
 import AdminUsersPage from './pages/AdminUsersPage';
 import AnalyticsPage from './pages/AnalyticsPage';
 import ArtistLookupPage from './pages/ArtistLookupPage';
@@ -36,23 +27,15 @@ import SmartPlaylistsPage from './pages/SmartPlaylistsPage';
 import ThemesPage from './pages/ThemesPage';
 import UserSettingsPage from './pages/UserSettings';
 
-const emptyPage = createMockPaginatedResponse([]);
-
-/** Wait until every loading indicator and skeleton has been removed. */
 async function settle(): Promise<void> {
-  // Flush the mocked request chain and the resulting state updates.
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
-  await waitFor(
-    () => expect(screen.queryAllByRole('progressbar')).toHaveLength(0),
-    { timeout: 3000 },
-  );
+  await waitFor(() => expect(screen.queryAllByRole('progressbar')).toHaveLength(0), { timeout: 3000 });
 }
-
 beforeEach(() => {
   localStorage.clear();
-  setupApiMock();
+  setupApiMock().resetHandlers();
   useQueueStore.setState({
     queue: [],
     current: 0,
@@ -62,105 +45,95 @@ beforeEach(() => {
     lastAction: null,
   });
 });
-
 afterEach(() => {
+  expect(getMockApi().history).toHaveLength(0);
   cleanupApiMock();
 });
 
 describe('page smoke tests', () => {
-  test('AdminUsersPage renders an empty user list', async () => {
-    getMockApi().onGet('/admin/users').reply(200, []);
+  test('AdminUsersPage explains interactive account administration', () => {
+    const relay = setupRelayFetchMock();
     render(<AdminUsersPage />);
-    await settle();
     expect(screen.getByText('Admin Users')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('web administration');
+    expect(relay.requests).toHaveLength(0);
   });
-
-  test('AnalyticsPage renders statistics', async () => {
-    const mock = getMockApi();
-    mock.onGet(/\/analytics\/listening/).reply(200, { totalPlays: 10, totalPlayTimeSeconds: 600 });
-    mock.onGet(/\/analytics\/top\//).reply(200, { items: [] });
+  test('AnalyticsPage renders native statistics', async () => {
+    setupRelayFetchMock({
+      'GET /stats/listening': () =>
+        relayJson(200, { ...MOCK_LISTENING_STATS, totals: { ...MOCK_LISTENING_STATS.totals, plays: 10 } }),
+    });
     render(<AnalyticsPage />);
     await settle();
     expect(screen.getByText('Analytics')).toBeInTheDocument();
+    expect(screen.getByText(/10 plays/)).toBeInTheDocument();
   });
-
-  test('ArtistLookupPage renders its form', async () => {
-    getMockApi().onGet('/artist-lookup/providers').reply(200, []);
+  test('ArtistLookupPage explains external provider availability', () => {
     render(<ArtistLookupPage />);
-    await settle();
     expect(screen.getByText('Artist Lookup')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('external providers');
   });
-
-  test('ChartsPage renders an empty chart list', async () => {
-    getMockApi().onGet('/charts').reply(200, []);
+  test('ChartsPage renders an empty native chart list', async () => {
     render(<ChartsPage />);
     await settle();
     expect(screen.getByText('Charts')).toBeInTheDocument();
   });
-
-  test('FavoritesPage renders the empty state', async () => {
-    getMockApi().onGet('/user/songs/liked').reply(200, emptyPage);
+  test('FavoritesPage renders the native empty state', async () => {
+    setupRelayFetchMock({ 'GET /favorites': () => relayJson(200, { items: [] }) });
     render(<FavoritesPage />);
     await settle();
     expect(screen.getByText('My Library')).toBeInTheDocument();
+    expect(screen.getByText(/No liked Songs/)).toBeInTheDocument();
   });
-
-  test('GenresPage renders an empty genre list', async () => {
-    getMockApi().onGet('/genres').reply(200, { genres: [], totalCount: 0, page: 1, limit: 100 });
+  test('GenresPage renders an empty native genre registry', async () => {
+    setupRelayFetchMock({ 'GET /genres': () => relayJson(200, { items: [], registryVersion: 1 }) });
     render(<GenresPage />);
     await settle();
     expect(screen.getByText('Browse by Genre')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
-
-  test('HistoryPage renders an empty history', async () => {
-    const mock = getMockApi();
-    mock.reset();
-    mock.onGet(/\/user\/last-played/).reply(200, emptyPage);
+  test('HistoryPage renders an empty native history', async () => {
     render(<HistoryPage />);
     await settle();
     expect(screen.getByRole('heading', { level: 4, name: 'History' })).toBeInTheDocument();
   });
-
-  test('LocalThemeGallery renders every registered theme', () => {
+  test('LocalThemeGallery renders registered themes', () => {
     render(<LocalThemeGallery settings={{ ...DEFAULT_SETTINGS }} onChange={vi.fn()} />);
     expect(screen.getByText(testI18n.t('settings.theme'))).toBeInTheDocument();
     expect(screen.getAllByText('Classic').length).toBeGreaterThan(0);
   });
-
-  test('PlaybackToolsPage renders with empty backend data', async () => {
-    const mock = getMockApi();
-    mock.reset();
-    mock.onAny().reply(200, {});
+  test('PlaybackToolsPage explains remote playback availability', () => {
+    const relay = setupRelayFetchMock();
     render(<PlaybackToolsPage />);
-    await settle();
     expect(screen.getByText('Playback Tools')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('this device');
+    expect(relay.requests).toHaveLength(0);
   });
-
-  test('PlaylistManager renders the playlist grid', async () => {
-    getMockApi().onGet('/user/playlists').reply(200, emptyPage);
+  test('PlaylistManager renders the native playlist grid', async () => {
     render(<PlaylistManager />);
     await settle();
     expect(screen.getByText('Playlists')).toBeInTheDocument();
   });
-
-  test('PublicSharePage renders a shared album', async () => {
-    getMockApi().onGet('/shares/public/share-1').reply(200, {
-      shareUniqueId: 'share-1',
-      resourceName: 'Shared Album',
-      shareType: 'Album',
-      songs: [createMockSong()],
+  test('PublicSharePage renders a native shared album', async () => {
+    setupRelayFetchMock({
+      'GET /public/shares/share-1': () =>
+        relayJson(200, {
+          title: 'Shared Album',
+          kind: 'release',
+          expiresAtMillis: 2000000000000,
+          playbackExpiresAtMillis: 2000000000000,
+          items: [{ title: 'Shared song', trackId: 'track-1', playable: true }],
+        }),
     });
-
     render(
       <Routes>
         <Route path="/shares/public/:shareUniqueId" element={<PublicSharePage />} />
       </Routes>,
       { initialEntries: ['/shares/public/share-1'] },
     );
-
     expect(await screen.findByText('Shared Album')).toBeInTheDocument();
+    expect(screen.getByText('Shared song')).toBeInTheDocument();
   });
-
   test('QueueView renders queued songs', () => {
     useQueueStore.setState({
       queue: [
@@ -172,56 +145,45 @@ describe('page smoke tests', () => {
     render(<QueueView />);
     expect(screen.getByText('Queue Song One')).toBeInTheDocument();
   });
-
-  test('RecommendationsPage renders an empty recommendation list', async () => {
-    getMockApi().onGet('/recommendations').reply(200, { songs: [], albums: [] });
+  test('RecommendationsPage renders empty native recommendations', async () => {
     render(<RecommendationsPage />);
     await settle();
     expect(screen.getByText('Recommendations')).toBeInTheDocument();
   });
-
-  test('RequestsPage renders the request list', async () => {
-    const mock = getMockApi();
-    mock.onGet(/\/requests\/activity/).reply(200, { hasUnread: false });
-    mock.onGet(/\/requests/).reply(200, { data: [], meta: { totalCount: 0, totalPages: 1 } });
+  test('RequestsPage explains request workflow availability', () => {
     render(<RequestsPage />);
-    await settle();
-    expect(screen.getByText('Mine only')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('not supported');
   });
-
-  test('SearchAdvancedPage renders its form', () => {
+  test('SearchAdvancedPage renders its native query form', () => {
     render(<SearchAdvancedPage />);
     expect(screen.getByText('Advanced Search')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Validate query' })).toBeInTheDocument();
   });
-
-  test('SmartPlaylistsPage renders the empty list', async () => {
-    const mock = getMockApi();
-    mock.reset();
-    mock.onGet('/playlists/smart').reply(200, []);
+  test('SmartPlaylistsPage renders the empty native list', async () => {
     render(<SmartPlaylistsPage />);
     await settle();
-    expect(screen.getByRole('heading', { level: 4, name: 'Smart Playlists' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Smart Playlists' })).toBeInTheDocument();
     expect(screen.getByText(testI18n.t('smartPlaylists.empty'))).toBeInTheDocument();
   });
-
-  test('ThemesPage renders the server theme list', async () => {
-    const mock = getMockApi();
-    mock.reset();
-    mock.onGet('/themes').reply(200, []);
+  test('ThemesPage renders the local theme registry', async () => {
+    const relay = setupRelayFetchMock();
     render(<ThemesPage settings={{ ...DEFAULT_SETTINGS }} onChange={vi.fn()} />);
     await settle();
-    expect(screen.getByRole('heading', { level: 4, name: 'Themes' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 4, name: testI18n.t('settings.theme') })).toBeInTheDocument();
+    expect(screen.getAllByText('Classic').length).toBeGreaterThan(0);
+    expect(relay.requests).toHaveLength(0);
   });
-
   test('UserSettings renders persisted settings', () => {
     render(<UserSettingsPage settings={{ ...DEFAULT_SETTINGS }} onChange={vi.fn()} />);
     expect(screen.getByText(testI18n.t('settings.title'))).toBeInTheDocument();
   });
-
-  test('API failures show an error state rather than crashing', async () => {
-    getMockApi().onGet('/admin/users').reply(500, { message: 'boom' });
-    render(<AdminUsersPage />);
+  test('native API failures show an error state and allow retry', async () => {
+    setupRelayFetchMock({
+      'GET /stats/listening': () => relayJson(500, { error: { code: 'server_error', message: 'boom' } }),
+    });
+    render(<AnalyticsPage />);
     await settle();
-    expect(screen.getByText('boom')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('boom');
+    expect(screen.getByRole('button', { name: 'Try Again' })).toBeInTheDocument();
   });
 });

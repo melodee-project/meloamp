@@ -402,7 +402,9 @@ function createMelodeeRelay({ load, save, loadTrust, saveTrust, loadToken, saveT
     }
     // An explicit header from the renderer wins; otherwise the credential the
     // renderer handed over is injected (this is what authenticates `<audio>`).
-    if (!headers.authorization && accessToken && !(tokenExpiresAtMillis && tokenExpiresAtMillis <= Date.now())) {
+    if (upstreamUrl.pathname.startsWith('/api/v1/public/shares/')) {
+      delete headers.authorization;
+    } else if (!headers.authorization && accessToken && !(tokenExpiresAtMillis && tokenExpiresAtMillis <= Date.now())) {
       headers.authorization = `Bearer ${accessToken}`;
     }
     headers.host = upstreamBase.host;

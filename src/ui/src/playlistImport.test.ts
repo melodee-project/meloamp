@@ -103,7 +103,7 @@ describe('matchPlaylistEntries', () => {
       trackIds: ['t9'],
       unmatched: [],
     });
-    expect(mockedSearch).toHaveBeenNthCalledWith(2, 'Anthem', 'track', { limit: 100, cursor: 'cursor-2' });
+    expect(mockedSearch).toHaveBeenNthCalledWith(2, 'Anthem', 'tracks', { limit: 100, cursor: 'cursor-2' });
   });
 
   it('keeps file order and repeated entries, and reports what it could not match', async () => {

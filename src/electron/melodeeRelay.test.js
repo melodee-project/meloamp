@@ -338,6 +338,18 @@ test('the credential handed to the relay authenticates header-less media request
   }
 });
 
+test('public share metadata and media never receive the private account credential', async () => {
+  const upstream = await startUpstream((req, res) => { res.writeHead(200); res.end('{}'); });
+  const shell = await startShell(createMelodeeRelay({ load: () => upstream.origin, save: () => {}, loadToken: () => 'private-token' }));
+  try {
+    await call(shell.origin, `${RELAY_API_BASE}/public/shares/public-token`, { headers: { authorization: 'Bearer explicit-private-token' } });
+    await call(shell.origin, `${RELAY_API_BASE}/public/shares/public-token/tracks/t1/stream`);
+    assert.equal(upstream.requests.length, 2);
+    assert.equal(upstream.requests[0].headers.authorization, undefined);
+    assert.equal(upstream.requests[1].headers.authorization, undefined);
+  } finally { await shell.close(); await upstream.close(); }
+});
+
 test('a persisted token is restored into new relays', async () => {
   const upstream = await startUpstream((req, res) => {
     res.writeHead(200, { 'content-type': 'application/json' });

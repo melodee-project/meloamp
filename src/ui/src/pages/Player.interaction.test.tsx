@@ -7,11 +7,14 @@
  */
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Link, Route, Routes } from 'react-router-dom';
 
-import { cleanupRelayFetchMock, setupRelayFetchMock } from '../test/relayFetchMock';
+import { cleanupApiMock, getMockApi, setupApiMock } from '../test/apiMock';
+import { relayJson, setupRelayFetchMock } from '../test/relayFetchMock';
 import { fireEvent, render, screen, waitFor, within } from '../test/testUtils';
 import { useQueueStore } from '../queueStore';
 import Player from './Player';
+import FavoritesPage from './FavoritesPage';
 
 function seedQueue(rating = 0, favorite = false) {
   const song = {
@@ -30,6 +33,7 @@ function seedQueue(rating = 0, favorite = false) {
 describe('Player listener actions', () => {
   beforeEach(() => {
     localStorage.clear();
+    setupApiMock();
     useQueueStore.getState().clearQueue();
     Object.defineProperty(HTMLMediaElement.prototype, 'play', {
       configurable: true,
@@ -58,7 +62,7 @@ describe('Player listener actions', () => {
   });
 
   afterEach(() => {
-    cleanupRelayFetchMock();
+    cleanupApiMock();
     useQueueStore.getState().clearQueue();
   });
 
@@ -78,6 +82,44 @@ describe('Player listener actions', () => {
       ).toBe(true);
     });
     expect(await screen.findByRole('button', { name: /remove from favorites/i })).toBeInTheDocument();
+  });
+
+  it('shows a track hearted in the player under My Library -> Songs -> Liked', async () => {
+    let favorite = false;
+    getMockApi().resetHandlers();
+    getMockApi().onGet('/user/songs/liked').reply(403);
+    const relay = setupRelayFetchMock({
+      'GET /tracks/track-1/listener-state': () => relayJson(200, { favorite, rating: null, disliked: false }),
+      'PUT /tracks/track-1/favorite': () => {
+        favorite = true;
+        return relayJson(200, { trackId: 'track-1', favorite });
+      },
+      'GET /favorites': () => relayJson(200, {
+        items: favorite ? [{ id: 'track-1', title: 'Song One', durationMs: 180_000, favorite }] : [],
+      }),
+    });
+    seedQueue();
+    render(
+      <>
+        <Link to="/favorites">My Library</Link>
+        <Routes>
+          <Route path="/" element={<Player />} />
+          <Route path="/favorites" element={<FavoritesPage />} />
+        </Routes>
+      </>,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: /add to favorites/i }));
+    expect(await screen.findByRole('button', { name: /remove from favorites/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('link', { name: 'My Library' }));
+
+    expect(await screen.findByRole('button', { name: /unfavorite/i })).toBeInTheDocument();
+    expect(screen.getByText('Song One')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Songs' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('tab', { name: 'Liked' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(relay.requests.some((request) => request.path === '/relay/api/v1/favorites?limit=20')).toBe(true);
+    expect(getMockApi().history.get).toHaveLength(0);
   });
 
   it('rates the current track through the native API', async () => {

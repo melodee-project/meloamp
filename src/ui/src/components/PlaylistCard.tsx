@@ -1,8 +1,8 @@
 import React from 'react';
 import { Box, Typography, Card, CardContent } from '@mui/material';
-import { Playlist, Song } from '../apiModels';
+import { Playlist } from '../apiModels';
 import { useNavigate } from 'react-router-dom';
-import api, { unwrapApiPage } from '../api';
+import { readPlaylistTracks } from '../melodee/playlistTracks';
 import { useQueueStore } from '../queueStore';
 import { PlayArrow } from '@mui/icons-material';
 import { toQueueSong } from './toQueueSong';
@@ -23,8 +23,7 @@ export default function PlaylistCard({ playlist, compact }: { playlist: Playlist
   const handlePlayPlaylist = async (e: React.MouseEvent) => {
     e.stopPropagation();
     try {
-      const res = await api.get<{ data: Song[] }>(`/playlists/${playlist.id}/songs`);
-      const songs = unwrapApiPage<Song>(res.data).items;
+      const { songs } = await readPlaylistTracks(playlist.id);
       if (songs.length === 0) return;
       // Map songs to include url property for the player
       const queueSongs = songs.map(toQueueSong);

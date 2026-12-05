@@ -25,6 +25,7 @@ import {
   MOCK_TRACKS,
   MOCK_TRACK_DETAIL,
   mockPage,
+  mockPlaylist,
 } from './melodeeFixtures';
 
 /** A Melodee device-code response; the long interval keeps tests from polling. */
@@ -58,7 +59,7 @@ function pathOf(input: RequestInfo | URL): string {
 }
 
 /** Answer relay traffic; returns the number of requests served for assertions. */
-export function setupRelayFetchMock(overrides: Record<string, (init?: RequestInit) => Response> = {}) {
+export function setupRelayFetchMock(overrides: Record<string, (init?: RequestInit, path?: string) => Response | Promise<Response>> = {}) {
   const requests: { path: string; method: string; body: unknown }[] = [];
 
   const handler = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -79,7 +80,7 @@ export function setupRelayFetchMock(overrides: Record<string, (init?: RequestIni
     // string (which `requests` carries for assertions). So `GET /tracks/t1`.
     const pathname = path.replace(/^\/relay/, '').replace(/^\/api\/v1/, '').split('?')[0];
     const route = `${method} ${pathname}`;
-    if (overrides[route]) return overrides[route]!(init);
+    if (overrides[route]) return overrides[route]!(init, path);
 
     // The public discovery document the probe reads first; `/capabilities`
     // itself is authenticated and is answered after it.
@@ -97,6 +98,7 @@ export function setupRelayFetchMock(overrides: Record<string, (init?: RequestIni
     if (method === 'GET' && pathname === '/releases') return jsonResponse(200, mockPage(MOCK_RELEASES));
     if (method === 'GET' && pathname === '/tracks') return jsonResponse(200, mockPage(MOCK_TRACKS));
     if (method === 'GET' && pathname === '/playlists') return jsonResponse(200, { items: [], nextCursor: null });
+    if (method === 'GET' && pathname === '/playlists/playlist-1') return jsonResponse(200, { ...mockPlaylist({ title: 'My Favorites', entryCount: 1 }), entries: [{ id: 'entry-1', trackId: 'track-1', title: 'Song One', available: true, position: 1 }] });
     if (method === 'GET' && pathname === '/history') return jsonResponse(200, { items: [], nextCursor: null });
     if (method === 'GET' && pathname === '/charts') return jsonResponse(200, { items: [], nextCursor: null });
     if (method === 'GET' && pathname === '/playback/autoplay') {

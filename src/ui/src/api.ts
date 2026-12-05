@@ -1,5 +1,5 @@
 /**
- * The transport the not-yet-migrated pages use.
+ * Compatibility transport and envelope utilities retained for existing consumers.
  *
  * MeloAmp speaks only the native Melodee API (`/api/v1/...`). Pages never
  * contact the server directly: requests go to the same-origin loopback relay,
@@ -7,8 +7,8 @@
  * the OAuth 2.0 Device Authorization Grant (`melodee/session.ts`); there is no
  * email/password sign-in, no refresh token and no API key anywhere in this app.
  *
- * New code should call the typed client in `melodee/api.ts` instead. This module
- * keeps the shape the legacy pages expect (envelope helpers, `apiRequest`) while
+ * Application screens call the typed client in `melodee/api.ts`. This module
+ * keeps the shape compatibility consumers expect (envelope helpers, `apiRequest`) while
  * the transport and the credential are Melodee's.
  */
 

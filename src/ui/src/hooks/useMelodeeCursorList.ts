@@ -69,6 +69,7 @@ export function useMelodeeCursorList<T>({
     const controller = new AbortController();
     busyRef.current = true;
     setLoading(true);
+    setLoadingMore(false);
     setError(null);
     setItems([]);
     setNextCursor(null);

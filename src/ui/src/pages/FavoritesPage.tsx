@@ -1,281 +1,79 @@
-/**
- * FavoritesPage - Shows user's liked/disliked/top-rated songs, albums, and artists
- */
-import React, { useState } from 'react';
-import { 
-  Box, 
-  Typography, 
-  CircularProgress, 
-  Tabs, 
-  Tab, 
-  Pagination,
-  Alert,
-  ToggleButtonGroup,
-  ToggleButton
-} from '@mui/material';
-import { 
-  Favorite, 
-  ThumbDown, 
-  Star,
-  StarHalf,
-  MusicNote,
-  Album as AlbumIcon,
-  Person
-} from '@mui/icons-material';
+/** Listener state belongs to canonical Tracks in the native API. */
+import React from 'react';
+import { Alert, Box, Tabs, Tab, ToggleButtonGroup, ToggleButton, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
-import api, { unwrapApiPage } from '../api';
-import { Song, Album, Artist } from '../apiModels';
-import SongCard from '../components/SongCard';
-import AlbumCard from '../components/AlbumCard';
-import ArtistCard from '../components/ArtistCard';
-import { useApiEffect } from '../hooks/useApiEffect';
-import { getErrorMessage, getErrorStatus } from '../utils/errors';
+import CursorSongList from '../components/CursorSongList';
+import { melodeeApi } from '../melodee/api';
+import { songFromCatalog } from '../melodee/catalogView';
 
-type RatingFilter = 'liked' | 'disliked' | 'topRated' | 'rated';
-type EntityType = 'songs' | 'albums' | 'artists';
+const FILTERS = ['liked', 'disliked', 'topRated', 'rated'] as const;
+type Filter = (typeof FILTERS)[number];
+const QUERIES: Record<Exclude<Filter, 'liked'>, string> = {
+  disliked: 'preference.disliked',
+  topRated: 'preference.rating >= 4',
+  rated: 'preference.rating is not null',
+};
 
 export default function FavoritesPage() {
   const { t } = useTranslation();
-  const [searchParams, setSearchParams] = useSearchParams();
-  
-  // Get initial values from URL or defaults
-  const initialFilter = (searchParams.get('filter') as RatingFilter) || 'liked';
-  const initialEntity = (searchParams.get('type') as EntityType) || 'songs';
-  
-  const [ratingFilter, setRatingFilter] = useState<RatingFilter>(initialFilter);
-  const [entityType, setEntityType] = useState<EntityType>(initialEntity);
-  
-  const [songs, setSongs] = useState<Song[]>([]);
-  const [albums, setAlbums] = useState<Album[]>([]);
-  const [artists, setArtists] = useState<Artist[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [page, setPage] = useState(1);
-  const [total, setTotal] = useState(0);
-  const pageSize = 20;
-
-  // Build endpoint based on entity type and rating filter
-  // Uses /user/ endpoints for user-specific data
-  const getEndpoint = React.useCallback((): string => {
-    switch (ratingFilter) {
-      case 'liked':
-        return `/user/${entityType}/liked`;
-      case 'disliked':
-        return `/user/${entityType}/disliked`;
-      case 'topRated':
-        return `/user/${entityType}/top-rated`;
-      case 'rated':
-        return `/user/${entityType}/rated`;
-    }
-  }, [ratingFilter, entityType]);
-
-  // Fetch data based on current filters
-  useApiEffect(async (signal) => {
-    setLoading(true);
-    setError(null);
-
-    try {
-      const response = await api.get<unknown>(getEndpoint(), { params: { page, pageSize }, signal });
-      if (signal.aborted) return;
-      const { items, meta } = unwrapApiPage<Song | Album | Artist>(response.data);
-
-      setSongs(entityType === 'songs' ? (items as Song[]) : []);
-      setAlbums(entityType === 'albums' ? (items as Album[]) : []);
-      setArtists(entityType === 'artists' ? (items as Artist[]) : []);
-      setTotal(meta?.totalCount ?? items.length);
-    } catch (err) {
-      if (signal.aborted) return;
-      // If the endpoint does not exist for this entity/filter, show the empty state.
-      if (getErrorStatus(err) === 404) {
-        setSongs([]);
-        setAlbums([]);
-        setArtists([]);
-        setTotal(0);
-      } else {
-        setError(getErrorMessage(err, t('common.error')));
-      }
-    } finally {
-      if (!signal.aborted) setLoading(false);
-    }
-  }, [getEndpoint, entityType, page, pageSize, ratingFilter, t]);
-
-  // Update URL when filters change
-  const updateUrl = (filter: RatingFilter, entity: EntityType) => {
-    setSearchParams({ filter, type: entity });
-  };
-
-  const handleFilterChange = (_event: React.SyntheticEvent, newValue: RatingFilter) => {
-    if (newValue !== null) {
-      setRatingFilter(newValue);
-      setPage(1);
-      updateUrl(newValue, entityType);
-    }
-  };
-
-  const handleEntityChange = (_event: React.MouseEvent<HTMLElement>, newValue: EntityType | null) => {
-    if (newValue !== null) {
-      setEntityType(newValue);
-      setPage(1);
-      updateUrl(ratingFilter, newValue);
-    }
-  };
-
-  const getFilterIcon = (filter: RatingFilter) => {
-    switch (filter) {
-      case 'liked':
-        return <Favorite />;
-      case 'disliked':
-        return <ThumbDown />;
-      case 'topRated':
-        return <Star />;
-      case 'rated':
-        return <StarHalf />;
-    }
-  };
-
-  const getEmptyMessage = () => {
-    const entityName = t(`favorites.entity.${entityType}`, entityType);
-    switch (ratingFilter) {
-      case 'liked':
-        return t('favorites.noLiked', { entity: entityName });
-      case 'disliked':
-        return t('favorites.noDisliked', { entity: entityName });
-      case 'topRated':
-        return t('favorites.noTopRated', { entity: entityName });
-      case 'rated':
-        return t('favorites.noRated', { entity: entityName });
-    }
-  };
-
-  const renderContent = () => {
-    if (loading) {
-      return (
-        <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-          <CircularProgress />
-        </Box>
-      );
-    }
-
-    const isEmpty = songs.length === 0 && albums.length === 0 && artists.length === 0;
-    
-    if (isEmpty) {
-      return (
-        <Box sx={{ textAlign: 'center', py: 6, color: 'text.secondary' }}>
-          {getFilterIcon(ratingFilter)}
-          <Typography variant="body1" sx={{ mt: 2 }}>
-            {getEmptyMessage()}
-          </Typography>
-        </Box>
-      );
-    }
-
-    return (
-      <>
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, justifyContent: 'flex-start' }}>
-          {entityType === 'songs' && songs.map((song) => (
-            <Box key={song.id} sx={{ width: 300, minWidth: 300, maxWidth: 300 }}>
-              <SongCard song={song} />
-            </Box>
-          ))}
-          {entityType === 'albums' && albums.map((album) => (
-            <AlbumCard key={album.id} album={album} compact />
-          ))}
-          {entityType === 'artists' && artists.map((artist) => (
-            <ArtistCard key={artist.id} artist={artist} compact />
-          ))}
-        </Box>
-        
-        {total > pageSize && (
-          <Box sx={{ mt: 3, display: 'flex', justifyContent: 'center' }}>
-            <Pagination
-              count={Math.ceil(total / pageSize)}
-              page={page}
-              onChange={(_, value) => setPage(value)}
-            />
-          </Box>
-        )}
-        
-        <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
-          {t('common.viewing', { 
-            from: (page - 1) * pageSize + 1, 
-            to: Math.min(page * pageSize, total), 
-            total 
-          })}
-        </Typography>
-      </>
-    );
-  };
-
+  const [params, setParams] = useSearchParams();
+  const filter = FILTERS.includes(params.get('filter') as Filter)
+    ? (params.get('filter') as Filter)
+    : 'liked';
+  const entity = ['songs', 'albums', 'artists'].includes(params.get('type') ?? '')
+    ? params.get('type')!
+    : 'songs';
+  const emptyKey = {
+    liked: 'favorites.noLiked',
+    disliked: 'favorites.noDisliked',
+    topRated: 'favorites.noTopRated',
+    rated: 'favorites.noRated',
+  }[filter];
   return (
     <Box sx={{ p: 3 }}>
       <Typography variant="h5" gutterBottom>
-        {t('favorites.title', 'My Library')}
+        {t('favorites.title')}
       </Typography>
-      
-      {/* Entity type toggle (Songs/Albums/Artists) */}
-      <Box sx={{ mb: 2 }}>
-        <ToggleButtonGroup
-          value={entityType}
-          exclusive
-          onChange={handleEntityChange}
-          aria-label={t('favorites.entityType', 'Content type')}
-          size="small"
-        >
-          <ToggleButton value="songs" aria-label={t('favorites.entity.songs', 'Songs')}>
-            <MusicNote sx={{ mr: 0.5 }} />
-            {t('favorites.entity.songs', 'Songs')}
-          </ToggleButton>
-          <ToggleButton value="albums" aria-label={t('favorites.entity.albums', 'Albums')}>
-            <AlbumIcon sx={{ mr: 0.5 }} />
-            {t('favorites.entity.albums', 'Albums')}
-          </ToggleButton>
-          <ToggleButton value="artists" aria-label={t('favorites.entity.artists', 'Artists')}>
-            <Person sx={{ mr: 0.5 }} />
-            {t('favorites.entity.artists', 'Artists')}
-          </ToggleButton>
-        </ToggleButtonGroup>
-      </Box>
-
-      {/* Rating filter tabs (Liked/Disliked/Top Rated/Rated) */}
-      <Tabs 
-        value={ratingFilter} 
-        onChange={handleFilterChange} 
-        sx={{ mb: 3, borderBottom: 1, borderColor: 'divider' }}
+      <ToggleButtonGroup
+        exclusive
+        value={entity}
+        aria-label={t('favorites.entityType')}
+        onChange={(_, value) => value && setParams({ type: value, filter })}
       >
-        <Tab 
-          value="liked" 
-          label={t('favorites.liked', 'Liked')} 
-          icon={getFilterIcon('liked')} 
-          iconPosition="start"
-        />
-        <Tab 
-          value="disliked" 
-          label={t('favorites.disliked', 'Disliked')} 
-          icon={getFilterIcon('disliked')} 
-          iconPosition="start"
-        />
-        <Tab 
-          value="topRated" 
-          label={t('favorites.topRated', 'Top Rated')} 
-          icon={getFilterIcon('topRated')} 
-          iconPosition="start"
-        />
-        <Tab 
-          value="rated" 
-          label={t('favorites.rated', 'Rated')} 
-          icon={getFilterIcon('rated')} 
-          iconPosition="start"
-        />
+        {['songs', 'albums', 'artists'].map((type) => (
+          <ToggleButton key={type} value={type} aria-label={t(`favorites.entity.${type}`)}>
+            {t(`favorites.entity.${type}`)}
+          </ToggleButton>
+        ))}
+      </ToggleButtonGroup>
+      <Tabs value={filter} onChange={(_, value) => setParams({ type: entity, filter: value })} sx={{ my: 2 }}>
+        {FILTERS.map((value) => (
+          <Tab key={value} value={value} label={t(`favorites.${value}`)} />
+        ))}
       </Tabs>
-
-      {error && (
-        <Alert severity="error" sx={{ mb: 2 }}>
-          {error}
-        </Alert>
+      {entity !== 'songs' ? (
+        <Alert severity="info">{t('native.trackRatingsOnly')}</Alert>
+      ) : (
+        <CursorSongList
+          key={filter}
+          pageSize={20}
+          emptyMessage={t(emptyKey, { entity: t('favorites.entity.songs') })}
+          load={async (paging, signal) => {
+            const page =
+              filter === 'liked'
+                ? await melodeeApi.favorites(paging, signal)
+                : await melodeeApi.mqlExecute(QUERIES[filter], paging, signal);
+            return {
+              items: page.items.map((track) => ({
+                ...songFromCatalog(track),
+                ...(filter === 'disliked' ? { userRating: -1 } : {}),
+              })),
+              nextCursor: page.nextCursor ?? null,
+            };
+          }}
+        />
       )}
-
-      {renderContent()}
     </Box>
   );
 }

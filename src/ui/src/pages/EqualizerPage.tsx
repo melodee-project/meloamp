@@ -1,315 +1,166 @@
-import React from 'react';
-import { useTranslation } from 'react-i18next';
-import { getErrorMessage } from '../utils/errors';
+import React, { useEffect, useState } from 'react';
 import {
+  Alert,
   Box,
-  Typography,
-  Card,
-  CardContent,
-  Slider,
   Button,
-  Skeleton,
   Dialog,
-  DialogTitle,
-  DialogContent,
   DialogActions,
-  TextField,
-  Chip,
-  IconButton,
-  Menu,
+  DialogContent,
+  DialogTitle,
   MenuItem,
-  ListItemIcon,
-  ListItemText,
+  Slider,
+  TextField,
+  Typography,
 } from '@mui/material';
-import { Save, Delete, MoreVert, Refresh } from '@mui/icons-material';
-import { apiRequest, unwrapApiResponse } from '../api';
-import { EqualizerPreset, EqualizerBand, CreateEqualizerPresetRequest, PaginatedResponse } from '../apiModels';
+import { useTranslation } from 'react-i18next';
+import { EQ_BANDS } from '../hooks/useEqualizer';
+import { readUserSettings, subscribeToUserSettings, updateUserSettings } from '../settings';
+import { getErrorMessage } from '../utils/errors';
 
-type PresetListPayload = EqualizerPreset[] | PaginatedResponse<EqualizerPreset> | { data: EqualizerPreset[] } | { data: { data: EqualizerPreset[] } };
-
-const FREQUENCY_LABELS: Record<number, string> = {
-  32: '32 Hz',
-  64: '64 Hz',
-  125: '125 Hz',
-  250: '250 Hz',
-  500: '500 Hz',
-  1000: '1 kHz',
-  2000: '2 kHz',
-  4000: '4 kHz',
-  8000: '8 kHz',
-  16000: '16 kHz',
-};
-
+const PRESET_KEY = 'meloamp.equalizerPresets';
+interface Preset {
+  id: string;
+  name: string;
+  gains: number[];
+}
+function readPresets(): Preset[] {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(PRESET_KEY) ?? '[]');
+    if (!Array.isArray(value)) return [];
+    return value.filter(
+      (item): item is Preset =>
+        item &&
+        typeof item.id === 'string' &&
+        typeof item.name === 'string' &&
+        Array.isArray(item.gains) &&
+        item.gains.length === EQ_BANDS.length &&
+        item.gains.every(
+          (gain: unknown) => typeof gain === 'number' && Number.isFinite(gain) && gain >= -12 && gain <= 12,
+        ),
+    );
+  } catch {
+    return [];
+  }
+}
 export default function EqualizerPage() {
   const { t } = useTranslation();
-  const [presets, setPresets] = React.useState<EqualizerPreset[]>([]);
-  const [selectedPreset, setSelectedPreset] = React.useState<EqualizerPreset | null>(null);
-  const [bands, setBands] = React.useState<EqualizerBand[]>([]);
-  const [loading, setLoading] = React.useState(true);
-  const [error, setError] = React.useState<string | null>(null);
-  const [createDialogOpen, setCreateDialogOpen] = React.useState(false);
-  const [newPresetName, setNewPresetName] = React.useState('');
-  const [menuAnchor, setMenuAnchor] = React.useState<null | HTMLElement>(null);
-
-  const fetchPresets = React.useCallback(async (signal?: AbortSignal) => {
-    try {
-      setLoading(true);
-      const response = await apiRequest<PresetListPayload>('/equalizer/presets', { signal });
-      const presetList = unwrapApiResponse<EqualizerPreset[]>(response.data) ?? [];
-      setPresets(presetList);
-      if (presetList.length > 0 && !selectedPreset) {
-        const defaultPreset = presetList.find((p: EqualizerPreset) => p.isDefault) || presetList[0];
-        setSelectedPreset(defaultPreset);
-        setBands(defaultPreset.bands || []);
-      }
-    } catch (err) {
-      if (signal?.aborted) return;
-      setError(getErrorMessage(err, 'Failed to load equalizer presets'));
-    } finally {
-      if (!signal?.aborted) setLoading(false);
-    }
-  }, [selectedPreset]);
-
-  React.useEffect(() => {
-    const controller = new AbortController();
-    fetchPresets(controller.signal);
-    return () => controller.abort();
-  }, [fetchPresets]);
-
-  const handleBandChange = (index: number, gain: number) => {
-    const newBands = [...bands];
-    newBands[index] = { ...newBands[index], gain };
-    setBands(newBands);
+  const [gains, setGains] = useState(() => readUserSettings().equalizerGains);
+  const [presets, setPresets] = useState(readPresets);
+  const [selected, setSelected] = useState(() =>
+    readUserSettings().equalizerGains.every((gain) => gain === 0) ? 'flat' : 'custom',
+  );
+  const [dialog, setDialog] = useState(false);
+  const [name, setName] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => subscribeToUserSettings((settings) => setGains(settings.equalizerGains)), []);
+  const apply = (next: number[]) => {
+    setGains(next);
+    updateUserSettings({ equalizerGains: next });
   };
-
-  const handleCreatePreset = async () => {
-    try {
-      const request: CreateEqualizerPresetRequest = {
-        name: newPresetName,
-        bands: bands,
-      };
-      await apiRequest('/equalizer/presets', {
-        method: 'POST',
-        data: request,
-      });
-      setCreateDialogOpen(false);
-      setNewPresetName('');
-      fetchPresets();
-    } catch (err) {
-      console.error('Failed to create preset:', err);
-    }
+  const save = (next: Preset[]) => {
+    localStorage.setItem(PRESET_KEY, JSON.stringify(next));
+    setPresets(next);
   };
-
-  const handleDeletePreset = async (id: string) => {
-    try {
-      await apiRequest(`/equalizer/presets/${id}`, { method: 'DELETE' });
-      fetchPresets();
-      if (selectedPreset?.id === id) {
-        setSelectedPreset(null);
-        setBands([]);
-      }
-    } catch (err) {
-      console.error('Failed to delete preset:', err);
-    }
-    setMenuAnchor(null);
-  };
-
-  const handleResetBands = () => {
-    setBands(bands.map((b) => ({ ...b, gain: 0 })));
-  };
-
-  const getFrequencyLabel = (freq: number) => {
-    return FREQUENCY_LABELS[freq] || `${freq} Hz`;
-  };
-
-  if (loading && presets.length === 0) {
-    return (
-      <Box>
-        <Typography variant="h4" gutterBottom>{t('nav.equalizer')}</Typography>
-        <Card>
-          <CardContent>
-            <Skeleton variant="rectangular" height={300} />
-          </CardContent>
-        </Card>
-      </Box>
-    );
-  }
-
-  if (error) {
-    return (
-      <Box>
-        <Typography variant="h4" gutterBottom>{t('nav.equalizer')}</Typography>
-        <Typography color="error">{error}</Typography>
-      </Box>
-    );
-  }
-
   return (
-    <Box>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-        <Typography variant="h4">{t('nav.equalizer')}</Typography>
-        <Box sx={{ display: 'flex', gap: 1 }}>
-          <Button
-            variant="outlined"
-            startIcon={<Refresh />}
-            onClick={handleResetBands}
-            disabled={!selectedPreset}
-          >{t('common.reset')}</Button>
-          <Button
-            variant="contained"
-            startIcon={<Save />}
-            onClick={() => setCreateDialogOpen(true)}
-            disabled={bands.length === 0}
-          >{t('equalizer.saveAsPreset')}</Button>
-        </Box>
-      </Box>
-
-      <Box sx={{ display: 'flex', gap: 3, flexDirection: { xs: 'column', md: 'row' } }}>
-        <Card sx={{ minWidth: { md: 250 } }}>
-          <CardContent>
-            <Typography variant="h6" gutterBottom>{t('equalizer.presets')}</Typography>
-            {presets.map((preset) => (
-              <Box
-                key={preset.id}
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  p: 1,
-                  mb: 1,
-                  borderRadius: 1,
-                  cursor: 'pointer',
-                  bgcolor: selectedPreset?.id === preset.id ? 'action.selected' : 'transparent',
-                  '&:hover': { bgcolor: 'action.hover' },
-                }}
-                onClick={() => {
-                  setSelectedPreset(preset);
-                  setBands(preset.bands);
-                }}
-              >
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <Typography>{preset.name}</Typography>
-                  {preset.isDefault && (
-                    <Chip size="small" label="Default" />
-                  )}
-                </Box>
-                {!preset.isDefault && (
-                  <IconButton aria-label={t('equalizer.presetMenu', 'Preset options')}
-                    size="small"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setMenuAnchor(e.currentTarget);
-                      setSelectedPreset(preset);
-                    }}
-                  >
-                    <MoreVert fontSize="small" />
-                  </IconButton>
-                )}
-              </Box>
-            ))}
-          </CardContent>
-        </Card>
-
-        <Card sx={{ flex: 1 }}>
-            <CardContent>
-              {selectedPreset && (
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 3 }}>
-                  <Typography variant="h6">{selectedPreset.name}</Typography>
-                  {selectedPreset.isDefault && <Chip size="small" label="Built-in" />}
-                </Box>
-              )}
-
-              {!selectedPreset ? (
-                <Typography color="text.secondary">{t('equalizer.selectPresetHint')}</Typography>
-              ) : (
-                <Box
-                  sx={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'flex-end',
-                    height: 300,
-                    gap: 2,
-                    px: 2,
-                  }}
-                >
-                  {bands.map((band, index) => (
-                    <Box
-                      key={index}
-                      sx={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                        flex: 1,
-                      }}
-                    >
-                      <Typography
-                        variant="caption"
-                        sx={{
-                          mb: 1,
-                          fontWeight: band.gain === 0 ? 400 : 700,
-                          color: band.gain > 0 ? 'success.main' : band.gain < 0 ? 'error.main' : 'text.secondary',
-                        }}
-                      >
-                        {band.gain > 0 ? '+' : ''}{band.gain.toFixed(1)} dB
-                      </Typography>
-                      <Slider
-                        orientation="vertical"
-                        value={band.gain}
-                        onChange={(_, value) => handleBandChange(index, value as number)}
-                        min={-12}
-                        max={12}
-                        step={0.5}
-                        sx={{
-                          height: 200,
-                          '& .MuiSlider-thumb': {
-                            color: 'primary.main',
-                          },
-                          '& .MuiSlider-track': {
-                            width: 4,
-                          },
-                          '& .MuiSlider-rail': {
-                            width: 4,
-                          },
-                        }}
-                      />
-                      <Typography
-                        variant="caption"
-                        sx={{ mt: 1, textAlign: 'center', fontSize: '0.65rem' }}
-                      >
-                        {getFrequencyLabel(band.frequency)}
-                      </Typography>
-                    </Box>
-                  ))}
-                </Box>
-              )}
-            </CardContent>
-          </Card>
-      </Box>
-
-      <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={() => setMenuAnchor(null)}>
-        <MenuItem onClick={() => selectedPreset && handleDeletePreset(selectedPreset.id)}>
-          <ListItemIcon>
-            <Delete fontSize="small" color="error" />
-          </ListItemIcon>
-          <ListItemText>{t('common.delete')}</ListItemText>
+    <Box sx={{ p: 3 }}>
+      <Typography variant="h5" gutterBottom>
+        {t('nav.equalizer')}
+      </Typography>
+      <Typography color="text.secondary" sx={{ mb: 2 }}>
+        {t('native.localEqualizer')}
+      </Typography>
+      {error && <Alert severity="error">{error}</Alert>}
+      <TextField
+        select
+        label={t('equalizer.presets')}
+        value={selected}
+        onChange={(event) => {
+          setSelected(event.target.value);
+          apply(presets.find((preset) => preset.id === event.target.value)?.gains ?? EQ_BANDS.map(() => 0));
+        }}
+        sx={{ minWidth: 200 }}
+      >
+        <MenuItem value="custom" disabled>
+          {t('native.customPreset')}
         </MenuItem>
-      </Menu>
-
-      <Dialog open={createDialogOpen} onClose={() => setCreateDialogOpen(false)}>
-        <DialogTitle>{t('equalizer.saveAsNewPreset', 'Save as New Preset')}</DialogTitle>
+        <MenuItem value="flat">{t('native.flatPreset')}</MenuItem>
+        {presets.map((preset) => (
+          <MenuItem key={preset.id} value={preset.id}>
+            {preset.name}
+          </MenuItem>
+        ))}
+      </TextField>
+      {EQ_BANDS.map((frequency, index) => (
+        <Box key={frequency} sx={{ my: 2, maxWidth: 600 }}>
+          <Typography>{t('native.eqBand', { frequency, gain: gains[index] })}</Typography>
+          <Slider
+            aria-label={t('native.eqFrequency', { frequency })}
+            min={-12}
+            max={12}
+            step={0.5}
+            value={gains[index]}
+            onChange={(_, value) => {
+              setSelected('custom');
+              apply(gains.map((gain, position) => (position === index ? Number(value) : gain)));
+            }}
+          />
+        </Box>
+      ))}
+      <Button
+        onClick={() => {
+          setSelected('flat');
+          apply(EQ_BANDS.map(() => 0));
+        }}
+      >
+        {t('common.reset')}
+      </Button>
+      <Button
+        onClick={() => {
+          setName('');
+          setDialog(true);
+        }}
+      >
+        {t('equalizer.saveAsPreset')}
+      </Button>
+      <Button
+        disabled={selected === 'flat' || selected === 'custom'}
+        onClick={() => {
+          try {
+            save(presets.filter((preset) => preset.id !== selected));
+            setSelected('custom');
+          } catch (cause) {
+            setError(getErrorMessage(cause, t('common.error')));
+          }
+        }}
+      >
+        {t('common.delete')}
+      </Button>
+      <Dialog open={dialog} onClose={() => setDialog(false)}>
+        <DialogTitle>{t('equalizer.saveAsNewPreset')}</DialogTitle>
         <DialogContent>
           <TextField
-            autoFocus
-            margin="dense"
-            label="Preset Name"
-            fullWidth
-            value={newPresetName}
-            onChange={(e) => setNewPresetName(e.target.value)}
+            label={t('native.presetName')}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
           />
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setCreateDialogOpen(false)}>{t('common.cancel')}</Button>
-          <Button onClick={handleCreatePreset} variant="contained" disabled={!newPresetName}>{t('common.save')}</Button>
+          <Button onClick={() => setDialog(false)}>{t('common.cancel')}</Button>
+          <Button
+            disabled={!name.trim()}
+            onClick={() => {
+              try {
+                const id = crypto.randomUUID();
+                save([...presets, { id, name: name.trim(), gains: [...gains] }]);
+                setSelected(id);
+                setDialog(false);
+              } catch (cause) {
+                setError(getErrorMessage(cause, t('common.error')));
+              }
+            }}
+          >
+            {t('common.save')}
+          </Button>
         </DialogActions>
       </Dialog>
     </Box>

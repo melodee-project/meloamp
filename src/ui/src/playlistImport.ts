@@ -63,7 +63,7 @@ async function resolveByMetadata(entry: M3uEntry): Promise<string | null> {
   const found: string[] = [];
 
   for (;;) {
-    const results = await melodeeApi.search(entry.title, 'track', { limit: PAGE_SIZE, ...(cursor ? { cursor } : {}) });
+    const results = await melodeeApi.search(entry.title, 'tracks', { limit: PAGE_SIZE, ...(cursor ? { cursor } : {}) });
     const candidates = results.tracks ?? [];
     for (const candidate of candidates) {
       const detailed = entry.artist || entry.album ? await melodeeApi.track(candidate.id) : candidate;

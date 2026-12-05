@@ -64,6 +64,8 @@ export class MelodeeApiError extends Error {
 }
 
 export interface RequestOptions {
+  /** Public share reads must not forward the signed-in account's credential. */
+  anonymous?: boolean;
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
   /** JSON body; omit for endpoints that take none. */
   body?: unknown;
@@ -139,7 +141,7 @@ async function parseError(response: Response): Promise<MelodeeApiError> {
 
 /** Issue one API request through the relay and decode the JSON response. */
 export async function melodeeRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const token = getAccessToken();
+  const token = options.anonymous ? null : getAccessToken();
   const headers: Record<string, string> = { accept: 'application/json', ...options.headers };
   if (options.body !== undefined) headers['content-type'] = 'application/json';
   if (token) headers.authorization = `Bearer ${token}`;

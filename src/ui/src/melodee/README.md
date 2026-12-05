@@ -77,32 +77,35 @@ application only when a credential exists, so no page can fire a request that
 would answer 401. `pages/MelodeeSetupPage.tsx` changes the server, re-authenticates
 and signs out.
 
-## Migration status
+## Native API coverage
 
-Migrated onto `melodee/api.ts` (no legacy paths):
+All application screens use `melodee/api.ts`. The retired route table has been
+removed, and the contract tests reject screen imports of the compatibility
+transport, raw `fetch` calls, and axios. `../api.ts` and `usePaginatedList` remain
+as tested compatibility utilities; application screens do not use them.
 
-- `pages/Dashboard.tsx` — catalog lists plus `/stats/listening`.
-- `pages/BrowseArtists.tsx`, `BrowseAlbums.tsx`, `BrowseSongs.tsx` — cursor-paged
-  `/artists`, `/releases` and `/tracks`, with a Load more control.
-- `detailViews/ArtistDetailView.tsx`, `AlbumDetailView.tsx`, `SongDetailView.tsx`
-  — `/artists/{id}`, `/releases/{id}`, `/tracks/{id}` and listener state.
-- `pages/PlaylistManager.tsx` (list), `pages/HistoryPage.tsx`,
-  `pages/RecommendationsPage.tsx`, `pages/ChartsPage.tsx` and
-  `components/PlaylistPickerDialog.tsx`.
-- Listener actions in `SongCard`, `MiniSongCard`, `AlbumCard`.
+- Catalog, search and genres use `/artists`, `/releases`, `/tracks`, `/search`
+  and `/genres`, with wire-to-card conversion in `catalogView.ts`.
+- My Library reads `/favorites` for likes and `/mql/execute` for dislikes,
+  ratings and tracks rated four stars or higher. Advanced Search uses native
+  MQL validation and execution, including continuation cursors.
+- Playlists use native details, entry IDs, revisions, order and import calls.
+  Static playlists preserve repeated Tracks; dynamic playlists follow every
+  evaluation cursor before playback or export. Smart Playlists are native
+  dynamic playlists with an MQL query.
+- Analytics reads timestamp ranges and millisecond totals from `/stats/listening`.
+- Shares use native target kinds, expiry days and revocation. Share tokens are
+  shown only at creation, are never persisted, and cannot be reconstructed from
+  inventory rows. The copied link is the server's headless public-share API
+  URL; **Open in MeloAmp** opens the local recipient player. Public playback
+  stays in the share's scope and does not receive the account bearer or enter
+  the private queue.
+- Themes come from `themes/registry.ts`. Equalizer gains use `settings.ts` and
+  update the player's Web Audio graph; named presets are stored locally.
 
-`catalogView.ts` maps wire rows onto the cards' existing models. Covers come from
-the API's owner-addressable artwork route (`/api/v1/artworks/{owner_kind}/{owner_id}`,
-added to the native API for artist, release, track and playlist owners); the
-client reaches it through the relay as `/relay/api/v1/artworks/...`. Catalog
-counts and sort parameters are still not published, so `Songs` rows show no
-artist or release names from a bare `/tracks` row.
-
-Still on the previous API vocabulary (`../api.ts`, `../apiRoutes.ts`):
-`PlaylistDetailView`, `SearchPage`, `SearchAdvancedPage`, `FavoritesPage`,
-`GenresPage`,
-`SmartPlaylistsPage`, `SharesPage`, `RequestsPage`, `AdminUsersPage`,
-`ArtistLookupPage`, `PlaybackToolsPage`, `EqualizerPage`, `ThemesPage` and
-`PublicSharePage`. Several of those (equalizer presets, themes, playback
-backends, requests, admin accounts) have no public CMA equivalent; they need a
-product decision rather than a mechanical rewrite.
+The current API has no album/artist listener ratings, music-request workflow,
+external artist-lookup search, remote playback-backend API, server theme packs
+or equalizer-preset API. Those screens explain the limitation or use existing
+local functionality. Account administration and playlist artwork are managed
+in the Melodee web administration interface; device sign-ins do not bypass
+interactive authorization requirements.

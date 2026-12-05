@@ -13,10 +13,9 @@ import {
   FormControlLabel,
   Switch,
   Snackbar,
-  Alert,
-  IconButton
+  Alert
 } from '@mui/material';
-import { Add, Delete, ImageOutlined } from '@mui/icons-material';
+import { Add } from '@mui/icons-material';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { Playlist } from '../apiModels';
@@ -27,7 +26,7 @@ import { stripStreamAuth } from '../utils/streamUrl';
 import { matchPlaylistEntries } from '../playlistImport';
 import { melodeeApi, newIdempotencyKey } from '../melodee/api';
 import { playlistFromCatalog } from '../melodee/catalogView';
-import { debugLog } from '../debug';
+import { readPlaylists } from '../melodee/playlistTracks';
 
 // The contract accepts at most 9999 entries in one import document.
 const MAX_IMPORT_ENTRIES = 9999;
@@ -45,10 +44,8 @@ export default function PlaylistManager() {
   const [newPlaylistName, setNewPlaylistName] = useState('');
   const [newPlaylistDescription, setNewPlaylistDescription] = useState('');
   const [newPlaylistPublic, setNewPlaylistPublic] = useState(false);
-  const [selectedImage, setSelectedImage] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
+
   const [isCreating, setIsCreating] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Import dialog state
   const [importDialogOpen, setImportDialogOpen] = useState(false);
@@ -64,23 +61,25 @@ export default function PlaylistManager() {
     severity: 'success'
   });
 
-  const fetchPlaylists = React.useCallback(async () => {
+  const fetchPlaylists = React.useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     try {
-      const pageData = await melodeeApi.playlists({ limit: 100 });
-      const mapped = pageData.items.map(playlistFromCatalog);
+      const items = await readPlaylists(signal);
+      if (signal?.aborted) return;
+      const mapped = items.map(playlistFromCatalog);
       setAllPlaylists(mapped);
       setTotal(mapped.length);
-    } catch {
-      setAllPlaylists([]);
-      setTotal(0);
+    } catch (error) {
+      if (!signal?.aborted) setSnackbar({ open: true, message: getErrorMessage(error, t('playlist.loadError')), severity: 'error' });
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
-    void fetchPlaylists();
+    const controller = new AbortController();
+    void fetchPlaylists(controller.signal);
+    return () => controller.abort();
   }, [fetchPlaylists]);
 
   // The native list is cursor-paged and small enough to page in memory here.
@@ -88,31 +87,6 @@ export default function PlaylistManager() {
     () => allPlaylists.slice((page - 1) * 20, page * 20),
     [allPlaylists, page],
   );
-
-  // Image selection for new playlist
-  const handleImageSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (file) {
-      if (!file.type.startsWith('image/')) {
-        setSnackbar({ open: true, message: t('queue.invalidImageType'), severity: 'error' });
-        return;
-      }
-      if (file.size > 5 * 1024 * 1024) {
-        setSnackbar({ open: true, message: t('queue.imageTooLarge'), severity: 'error' });
-        return;
-      }
-      setSelectedImage(file);
-      const reader = new FileReader();
-      reader.onloadend = () => setImagePreview(reader.result as string);
-      reader.readAsDataURL(file);
-    }
-  };
-
-  const handleRemoveImage = () => {
-    setSelectedImage(null);
-    setImagePreview(null);
-    if (fileInputRef.current) fileInputRef.current.value = '';
-  };
 
   // Create playlist
   const handleCreatePlaylist = async () => {
@@ -123,10 +97,6 @@ export default function PlaylistManager() {
 
     setIsCreating(true);
     try {
-      // Melodee publishes no playlist cover upload: a cover is a server-side
-      // revision (`coverRevision`/`coverETag`), so a chosen file cannot be sent.
-      if (selectedImage) debugLog('PlaylistManager', 'playlist covers are server-side; the chosen file was not uploaded');
-
       // A new empty playlist goes through the same contract call as an import:
       // `mode: create` makes the playlist and its entries in one idempotent step.
       const created = await melodeeApi.importPlaylist({
@@ -163,8 +133,6 @@ export default function PlaylistManager() {
     setNewPlaylistName('');
     setNewPlaylistDescription('');
     setNewPlaylistPublic(false);
-    setSelectedImage(null);
-    setImagePreview(null);
   };
 
   // M3U Import
@@ -323,43 +291,7 @@ export default function PlaylistManager() {
             sx={{ mb: 2 }}
           />
           
-          {/* Image picker */}
-          <Box sx={{ mt: 1 }}>
-            <Typography variant="subtitle2" sx={{ mb: 1 }}>
-              {t('queue.playlistImageLabel')}
-            </Typography>
-            <input
-              type="file"
-              accept="image/*"
-              onChange={handleImageSelect}
-              ref={fileInputRef}
-              style={{ display: 'none' }}
-              id="create-playlist-image-input"
-            />
-            {imagePreview ? (
-              <Box sx={{ position: 'relative', display: 'inline-block' }}>
-                <Box
-                  component="img"
-                  src={imagePreview}
-                  alt="Preview"
-                  sx={{ width: 120, height: 120, objectFit: 'cover', borderRadius: 2, border: '1px solid', borderColor: 'divider' }}
-                />
-                <IconButton aria-label={t('playlist.removeImage', 'Remove image')}
-                  size="small"
-                  onClick={handleRemoveImage}
-                  sx={{ position: 'absolute', top: -8, right: -8, bgcolor: 'background.paper', boxShadow: 1 }}
-                >
-                  <Delete fontSize="small" />
-                </IconButton>
-              </Box>
-            ) : (
-              <label htmlFor="create-playlist-image-input">
-                <Button variant="outlined" component="span" startIcon={<ImageOutlined />} disabled={isCreating}>
-                  {t('queue.selectImage')}
-                </Button>
-              </label>
-            )}
-          </Box>
+          <Typography color="text.secondary" sx={{ mt: 2 }}>{t('native.artworkUnavailable')}</Typography>
         </DialogContent>
         <DialogActions>
           <Button onClick={handleCloseCreateDialog} disabled={isCreating}>{t('common.cancel')}</Button>

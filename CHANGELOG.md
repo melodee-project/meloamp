@@ -18,6 +18,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   pages are tracked in `src/ui/src/melodee/README.md`.
 
 ### Fixed
+- Removed remaining legacy API calls from My Library, search, genres, analytics,
+  playlist details and queue saving, smart playlists and shares. Native playlist
+  edits use entry IDs and revisions; dynamic playback follows evaluation cursors.
+  Public shares play through their scoped media routes without account credentials.
+  Themes and equalizer presets work locally; unsupported server features explain
+  their availability instead of making requests to retired endpoints.
 - Charts read the native curated-chart endpoints (`GET /api/v1/charts` and
   `/charts/{slug}`) instead of the removed `/charts` path (403). A chart is an
   ordered collection of Releases: the page lists chart cards and shows each

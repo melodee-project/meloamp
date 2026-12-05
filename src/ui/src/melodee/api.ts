@@ -118,7 +118,7 @@ export const melodeeApi = {
   track: (trackId: string, signal?: AbortSignal) =>
     melodeeGet<WireTrackDetail>(R.track(trackId), signal),
 
-  search: (q: string, type: 'all' | 'artist' | 'release' | 'track' = 'all', params: PageParams = {}, signal?: AbortSignal) =>
+  search: (q: string, type: 'all' | 'artists' | 'releases' | 'tracks' = 'all', params: PageParams = {}, signal?: AbortSignal) =>
     melodeeGet<WireSearch>(R.search() + qs({ q, type, ...params }), signal),
 
   genres: (signal?: AbortSignal) => melodeeGet<WireGenreRegistry>(R.genres(), signal),
@@ -231,15 +231,16 @@ export const melodeeApi = {
   mqlFields: (signal?: AbortSignal) => melodeeGet<WireMqlRegistry>(R.mqlFields(), signal),
   mqlValidate: (query: string) =>
     melodeePost<WireMqlValidation>(R.mqlValidate(), { query } satisfies WireMqlValidateRequest),
-  mqlExecute: (query: string, params: { limit?: number; cursor?: string } = {}) =>
-    melodeePost<WireMqlExecution>(R.mqlExecute(), { query, ...params } satisfies WireMqlExecuteRequest),
+  mqlExecute: (query: string, params: { limit?: number; cursor?: string } = {}, signal?: AbortSignal) =>
+    melodeePost<WireMqlExecution>(R.mqlExecute(), { query, ...params } satisfies WireMqlExecuteRequest, signal),
 
   // ---- shares ----
 
   shares: (limit = 50, signal?: AbortSignal) => melodeeGet<WireShareList>(R.shares() + qs({ limit }), signal),
   createShare: (input: WireShareCreate) => melodeePost<WireShareCreated>(R.shares(), input),
   revokeShare: (shareId: string) => melodeeDelete<void>(R.share(shareId)),
-  publicShare: (token: string, signal?: AbortSignal) => melodeeGet<WireShareRecipientView>(R.publicShare(token), signal),
+  publicShare: (token: string, params: PageParams = {}, signal?: AbortSignal) =>
+    melodeeRequest<WireShareRecipientView>(R.publicShare(token) + qs(params), { signal, anonymous: true }),
 
   // ---- notifications ----
 

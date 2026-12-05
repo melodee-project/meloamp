@@ -17,7 +17,7 @@
  * point: the failure names the schema, and the types change in the same commit.
  */
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -237,6 +237,16 @@ describe('routes against the Melodee contract', () => {
 });
 
 describe('the retired vocabulary stays retired', () => {
+  it('every application screen uses the native client instead of the retired transport or route table', () => {
+    const scan = (directory: string): string[] => readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+      const path = resolve(directory, entry.name);
+      return entry.isDirectory() ? scan(path) : /\.(ts|tsx)$/.test(entry.name) && !entry.name.includes('.test.') ? [path] : [];
+    });
+    const violations = ['pages', 'components', 'detailViews'].flatMap((directory) => scan(resolve(ROOT, 'src/ui/src', directory)))
+      .filter((path) => /from\s+['"](?:\.\.\/)+api(?:Routes)?['"]|\bfetch\s*\(|from\s+['"]axios['"]/.test(readFileSync(path, 'utf8')));
+    expect(violations, 'screens must use melodee/api.ts and contract routes').toEqual([]);
+    expect(existsSync(resolve(ROOT, 'src/ui/src/apiRoutes.ts'))).toBe(false);
+  });
   const FORBIDDEN: { pattern: RegExp; why: string; files: string[] }[] = [
     {
       pattern: /\/rest\/[a-zA-Z]/,

@@ -38,7 +38,10 @@
     "pageXofY": "Page {{current}} of {{total}}",
     "rating": "Rating",
     "unknownName": "Unknown",
-    "reset": "Reset"
+    "reset": "Reset",
+    "clear": "Clear",
+    "remove": "Remove",
+    "play": "Play"
   },
   "empty": {
     "noSongs": "No songs found",
@@ -556,7 +559,11 @@
     "title": "Analytics",
     "topContent": "Top Content",
     "totalPlayTime": "Total play time",
-    "totalPlays": "Total plays"
+    "totalPlays": "Total plays",
+    "day": "Day",
+    "week": "Week",
+    "month": "Month",
+    "year": "Year"
   },
   "localThemeGallery": {
     "bold": "Bold",
@@ -853,5 +860,45 @@
     "loadMore": "Load more",
     "loadingMore": "Loading more…",
     "loadedCount": "{{total}} loaded"
+  },
+  "native": {
+    "trackRatingsOnly": "Favorites, dislikes, and ratings are available for individual tracks. Album and artist ratings are not available on this server.",
+    "noMatches": "No matching tracks.",
+    "artistLookupUnavailable": "Artist discovery from external providers is not available in MeloAmp. Search the catalog to find artists already in your library.",
+    "requestsUnavailable": "Music requests are not supported by the current Melodee API.",
+    "playbackToolsUnavailable": "MeloAmp plays audio on this device. Remote playback backends and endpoints are not supported by the current Melodee API.",
+    "adminUnavailable": "Manage accounts in the Melodee web administration interface. Device sign-ins cannot access account administration.",
+    "artworkUnavailable": "Playlist artwork is managed in the Melodee web administration interface.",
+    "mqlHelp": "Search tracks with Melodee Query Language. Examples: artist.name contains \"Björk\" and release.year >= 2000; preference.rating >= 4; genre.name = \"Rock\". Mood, BPM, and musical-key filters are not available.",
+    "queryValid": "The query is valid.",
+    "validateQuery": "Validate query",
+    "listeningTotals": "{{plays}} plays · {{tracks}} different tracks · {{minutes}} minutes",
+    "playCount_one": "{{count}} play",
+    "playCount_other": "{{count}} plays",
+    "trackUnavailable": "This track is unavailable.",
+    "moveUp": "Move {{title}} up",
+    "moveDown": "Move {{title}} down",
+    "removeEntry": "Remove {{title}} from playlist",
+    "shareTokenOnce": "Copy this link now. Share tokens are shown only when a share is created.",
+    "shareLink": "Share link",
+    "openShare": "Open in MeloAmp",
+    "copyLink": "Copy link",
+    "shareSummary_one": "{{kind}} · Expires {{date}} · {{count}} open",
+    "shareSummary_other": "{{kind}} · Expires {{date}} · {{count}} opens",
+    "revoked": "Revoked",
+    "revoke": "Revoke",
+    "contentType": "Content type",
+    "targetId": "Catalog ID",
+    "expiresInDays": "Expires in days",
+    "release": "Album",
+    "track": "Song",
+    "playlist": "Playlist",
+    "playLoaded": "Play loaded tracks",
+    "localEqualizer": "Adjust playback on this device. Presets are saved locally and work without a server.",
+    "flatPreset": "Flat",
+    "customPreset": "Custom",
+    "presetName": "Preset name",
+    "eqBand": "{{frequency}} Hz · {{gain}} dB",
+    "eqFrequency": "{{frequency}} Hz"
   }
 }

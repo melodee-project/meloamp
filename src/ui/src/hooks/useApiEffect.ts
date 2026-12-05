@@ -13,8 +13,8 @@ import { isCanceledError } from '../utils/errors';
  *
  * @example
  * useApiEffect(async (signal) => {
- *   const res = await api.get('/albums', { signal });
- *   setAlbums(unwrapApiPage<Album>(res.data).items);
+ *   const page = await melodeeApi.releases({}, signal);
+ *   if (!signal.aborted) setAlbums(page.items.map(albumFromCatalog));
  * }, [page]);
  */
 export function useApiEffect(

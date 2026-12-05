@@ -19,7 +19,7 @@ export interface PaginatedListState<T> {
 }
 
 interface UsePaginatedListOptions {
-  /** Endpoint path (from `apiRoutes` where available). */
+  /** Endpoint path for the compatibility transport. New native pages use cursor paging. */
   path: string;
   /** Extra query parameters (sorting, filters, ...). */
   params?: Record<string, string | number | boolean | undefined>;
