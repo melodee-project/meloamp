@@ -17,6 +17,52 @@
 
 export type { WireAuthCapabilities, WireCapabilities } from './capabilities';
 
+/** @schema ChartSummary */
+export interface WireChartSummary {
+  id: string;
+  slug: string;
+  title: string;
+  itemCount: number;
+  tags: string[];
+  isGeneratedPlaylistEnabled: boolean;
+  sourceName?: string | null;
+  sourceUrl?: string | null;
+  year?: number | null;
+  description?: string | null;
+}
+
+/** @schema ChartItem */
+export interface WireChartItem {
+  rank: number;
+  artistName: string;
+  albumTitle: string;
+  releaseYear?: number | null;
+  releaseId?: string | null;
+  releaseTitle?: string | null;
+  artworkUrl?: string | null;
+}
+
+/** @schema ChartPage */
+export interface WireChartPage {
+  items: WireChartSummary[];
+  nextCursor?: string | null;
+}
+
+/** @schema ChartDetail */
+export interface WireChartDetail {
+  id: string;
+  slug: string;
+  title: string;
+  itemCount: number;
+  tags: string[];
+  isGeneratedPlaylistEnabled: boolean;
+  sourceName?: string | null;
+  sourceUrl?: string | null;
+  year?: number | null;
+  description?: string | null;
+  items: WireChartItem[];
+}
+
 /** @schema PageArtist */
 export interface WireArtistPage {
   items: WireArtist[];

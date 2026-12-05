@@ -18,6 +18,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   pages are tracked in `src/ui/src/melodee/README.md`.
 
 ### Fixed
+- Charts read the native curated-chart endpoints (`GET /api/v1/charts` and
+  `/charts/{slug}`) instead of the removed `/charts` path (403). A chart is an
+  ordered collection of Releases: the page lists chart cards and shows each
+  chart's ranked releases, with the linked Release opening from its artwork.
+  The API gained the `chart`/`chart_item` schema and read endpoints, so charts
+  must be curated/seeded on the server before the list is non-empty.
 - Recommendations read `GET /api/v1/playback/autoplay` (history-seeded when no
   track seed is given) instead of the removed `/recommendations` path (403).
   The page lists the recommended tracks with the usual card actions and a

@@ -23,6 +23,8 @@ import type {
   WireRatingUpdate,
   WireShareCreate,
   WireArtistPage,
+  WireChartDetail,
+  WireChartPage,
   WireAutoplayPage,
   WireCapabilities,
   WireFavorite,
@@ -87,6 +89,11 @@ export const melodeeApi = {
   // ---- catalog ----
 
   artists: (params: PageParams = {}, signal?: AbortSignal) => melodeeGet<WireArtistPage>(R.artists() + qs(params), signal),
+
+  charts: (params: { limit?: number } = {}, signal?: AbortSignal) =>
+    melodeeGet<WireChartPage>(R.charts() + qs(params), signal),
+
+  chart: (slug: string, signal?: AbortSignal) => melodeeGet<WireChartDetail>(R.chart(slug), signal),
 
   artist: (artistId: string, params: PageParams = {}, signal?: AbortSignal) =>
     melodeeGet<WireArtistDetail>(`${R.artist(artistId)}${qs(params)}`, signal),

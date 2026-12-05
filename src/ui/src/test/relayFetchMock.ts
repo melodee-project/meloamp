@@ -98,6 +98,7 @@ export function setupRelayFetchMock(overrides: Record<string, (init?: RequestIni
     if (method === 'GET' && pathname === '/tracks') return jsonResponse(200, mockPage(MOCK_TRACKS));
     if (method === 'GET' && pathname === '/playlists') return jsonResponse(200, { items: [], nextCursor: null });
     if (method === 'GET' && pathname === '/history') return jsonResponse(200, { items: [], nextCursor: null });
+    if (method === 'GET' && pathname === '/charts') return jsonResponse(200, { items: [], nextCursor: null });
     if (method === 'GET' && pathname === '/playback/autoplay') {
       return jsonResponse(200, {
         items: [],

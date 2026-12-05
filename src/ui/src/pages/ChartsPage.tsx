@@ -1,260 +1,208 @@
-import React from 'react';
+/**
+ * Curated release charts from `GET /api/v1/charts`.
+ *
+ * A chart is an ordered editorial collection of releases. Each item keeps the
+ * printed artist/album and, when the item is linked to the catalog, exposes the
+ * Release id so the row can open the release page.
+ */
+
+import React, { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { getErrorMessage } from '../utils/errors';
+import { useNavigate } from 'react-router-dom';
 import {
   Box,
-  Typography,
+  Button,
   Card,
   CardContent,
-  CardMedia,
-  CardActionArea,
   Chip,
+  CircularProgress,
   List,
   ListItem,
-  ListItemText,
   ListItemAvatar,
-  Avatar,
-  Divider,
-  Skeleton,
+  ListItemText,
+  Stack,
+  Typography,
 } from '@mui/material';
-import { TrendingUp, TrendingDown, TrendingFlat, Album } from '@mui/icons-material';
-import { apiRequest } from '../api';
-import { ChartListModel, ChartDetailModel, ChartTrackModel, ChartPagedResponse } from '../apiModels';
-import { useNavigate } from 'react-router-dom';
+import { ArrowBack } from '@mui/icons-material';
 
-type ChartListResponsePayload = ChartListModel[] | ChartPagedResponse | { data: ChartListModel[] } | { data: { data: ChartListModel[] } };
-type ChartDetailResponsePayload = ChartDetailModel | { data: ChartDetailModel } | { data: { data: ChartDetailModel } };
-
-function extractChartList(payload: ChartListResponsePayload): ChartListModel[] {
-  if (Array.isArray(payload)) {
-    return payload;
-  }
-  if (Array.isArray(payload.data)) {
-    return payload.data;
-  }
-  if (
-    payload.data &&
-    typeof payload.data === 'object' &&
-    Array.isArray((payload.data as { data?: unknown }).data)
-  ) {
-    return (payload.data as { data: ChartListModel[] }).data;
-  }
-  return [];
-}
-
-function extractChartDetail(payload: ChartDetailResponsePayload): ChartDetailModel | null {
-  if ('tracks' in payload) {
-    return payload as ChartDetailModel;
-  }
-  if ('data' in payload && typeof payload.data === 'object' && payload.data && 'tracks' in (payload.data as Record<string, unknown>)) {
-    return payload.data as ChartDetailModel;
-  }
-  if (
-    'data' in payload &&
-    payload.data &&
-    typeof payload.data === 'object' &&
-    'data' in (payload.data as Record<string, unknown>) &&
-    (payload.data as Record<string, unknown>).data &&
-    typeof (payload.data as Record<string, unknown>).data === 'object'
-  ) {
-    const nested = (payload.data as { data?: unknown }).data;
-    if (nested && typeof nested === 'object' && 'tracks' in nested) {
-      return nested as ChartDetailModel;
-    }
-  }
-  return null;
-}
+import CoverArt from '../components/CoverArt';
+import ErrorState from '../components/ErrorState';
+import { useApiEffect } from '../hooks/useApiEffect';
+import { getErrorMessage } from '../utils/errors';
+import { melodeeApi } from '../melodee/api';
+import { artworkUrlFor } from '../melodee/http';
+import type { WireChartDetail, WireChartSummary } from '../melodee/wire';
 
 export default function ChartsPage() {
   const { t } = useTranslation();
-  const [charts, setCharts] = React.useState<ChartListModel[]>([]);
-  const [selectedChart, setSelectedChart] = React.useState<ChartDetailModel | null>(null);
-  const [loading, setLoading] = React.useState(true);
-  const [error, setError] = React.useState<string | null>(null);
   const navigate = useNavigate();
+  const [charts, setCharts] = useState<WireChartSummary[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [refetchToken, setRefetchToken] = useState(0);
+  const [selected, setSelected] = useState<WireChartDetail | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
 
-  React.useEffect(() => {
-    const fetchCharts = async () => {
-      try {
-        setLoading(true);
-        const response = await apiRequest<ChartListResponsePayload>('/charts');
-        const chartList = extractChartList(response.data);
-        setCharts(chartList);
-      } catch (err) {
-        setError(getErrorMessage(err, 'Failed to load charts'));
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchCharts();
-  }, []);
-
-  const handleChartClick = async (chartId: string) => {
-    try {
+  useApiEffect(
+    async (signal) => {
       setLoading(true);
-      const response = await apiRequest<ChartDetailResponsePayload>(`/charts/${chartId}`);
-      const chart = extractChartDetail(response.data);
-      setSelectedChart(chart);
-    } catch (err) {
-      console.error('Failed to load chart details:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+      setError(null);
+      try {
+        const page = await melodeeApi.charts({ limit: 200 }, signal);
+        if (signal.aborted) return;
+        setCharts(page.items);
+      } catch (cause) {
+        if (signal.aborted) return;
+        setError(getErrorMessage(cause, t('charts.loadError', 'Failed to load charts.')));
+      } finally {
+        if (!signal.aborted) setLoading(false);
+      }
+    },
+    [refetchToken, t],
+  );
 
-  const handleSongClick = (songId: string) => {
-    navigate(`/songs/${songId}`);
-  };
+  const openChart = useCallback(
+    async (slug: string) => {
+      setDetailLoading(true);
+      setDetailError(null);
+      try {
+        setSelected(await melodeeApi.chart(slug));
+      } catch (cause) {
+        setDetailError(getErrorMessage(cause, t('charts.detailError', 'Failed to load chart.')));
+      } finally {
+        setDetailLoading(false);
+      }
+    },
+    [t],
+  );
 
-  const getPositionChange = (current: number, previous?: number) => {
-    if (previous === undefined || previous === null) return { icon: <TrendingUp />, color: 'success.main' };
-    if (current < previous) return { icon: <TrendingUp />, color: 'success.main' };
-    if (current > previous) return { icon: <TrendingDown />, color: 'error.main' };
-    return { icon: <TrendingFlat />, color: 'text.secondary' };
-  };
-
-  if (loading && charts.length === 0) {
-    return (
-      <Box>
-        <Typography variant="h4" gutterBottom>{t('nav.charts')}</Typography>
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
-          {Array.from({ length: 6 }).map((_, i) => (
-            <Card key={i} sx={{ width: 220 }}>
-              <Skeleton variant="rectangular" height={180} />
-              <CardContent>
-                <Skeleton variant="text" />
-                <Skeleton variant="text" width="60%" />
-              </CardContent>
-            </Card>
-          ))}
-        </Box>
-      </Box>
-    );
-  }
+  const header = (
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 3 }}>
+      <Typography variant="h4">{t('nav.charts')}</Typography>
+    </Box>
+  );
 
   if (error) {
     return (
       <Box>
-        <Typography variant="h4" gutterBottom>{t('nav.charts')}</Typography>
-        <Typography color="error">{error}</Typography>
+        {header}
+        <ErrorState message={error} onRetry={() => setRefetchToken((token) => token + 1)} fullPage={false} />
       </Box>
     );
   }
 
-  if (selectedChart) {
+  if (selected) {
     return (
       <Box>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3 }}>
-          <Typography
-            variant="body2"
-            color="primary"
-            sx={{ cursor: 'pointer' }}
-            onClick={() => setSelectedChart(null)}
-          >{t('nav.charts')}</Typography>
-          <Typography variant="body2" color="text.secondary">
-            /
-          </Typography>
-          <Typography variant="h5">{selectedChart.name}</Typography>
-        </Box>
-
-        {selectedChart.description && (
+        <Button startIcon={<ArrowBack />} onClick={() => setSelected(null)} sx={{ mb: 2 }}>
+          {t('charts.backToCharts', 'All charts')}
+        </Button>
+        <Typography variant="h4" gutterBottom>
+          {selected.title}
+        </Typography>
+        <Stack direction="row" spacing={1} sx={{ mb: 2, flexWrap: 'wrap' }}>
+          {selected.year && <Chip size="small" label={selected.year} />}
+          {selected.sourceName && <Chip size="small" label={selected.sourceName} variant="outlined" />}
+          <Chip
+            size="small"
+            variant="outlined"
+            label={t('charts.itemCount', { total: selected.itemCount })}
+          />
+        </Stack>
+        {selected.description && (
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            {selectedChart.description}
+            {selected.description}
           </Typography>
         )}
 
-        <List>
-          {selectedChart.tracks.map((track: ChartTrackModel) => {
-            const change = getPositionChange(track.position, track.previousPosition);
-            return (
-              <React.Fragment key={track.song.id}>
-                <ListItem
-                  alignItems="flex-start"
-                  sx={{ cursor: 'pointer' }}
-                  onClick={() => handleSongClick(track.song.id)}
-                >
-                  <ListItemAvatar>
-                    <Avatar
-                      variant="square"
-                      src={track.song.thumbnailUrl || track.song.imageUrl}
-                      sx={{ width: 56, height: 56, mr: 2 }}
-                    >
-                      <Album />
-                    </Avatar>
-                  </ListItemAvatar>
-                  <ListItemText
-                    primary={
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                        <Typography variant="h6" color="primary" sx={{ minWidth: 24 }}>
-                          {track.position}
-                        </Typography>
-                        <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-                          {track.song.title}
-                        </Typography>
-                      </Box>
-                    }
-                    secondary={
-                      <Box>
-                        <Typography variant="body2" color="text.secondary">
-                          {track.song.artist?.name || 'Unknown Artist'}
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary">
-                          {track.song.album?.name || 'Unknown Album'}
-                        </Typography>
-                      </Box>
-                    }
+        {detailLoading ? (
+          <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
+            <CircularProgress />
+          </Box>
+        ) : detailError ? (
+          <ErrorState message={detailError} onRetry={() => void openChart(selected.slug)} fullPage={false} />
+        ) : (
+          <List>
+            {selected.items.map((item) => (
+              <ListItem
+                key={item.rank}
+                sx={{ cursor: item.releaseId ? 'pointer' : 'default' }}
+                onClick={() => item.releaseId && navigate(`/albums/${item.releaseId}`)}
+                secondaryAction={
+                  item.releaseId ? (
+                    <Button size="small" onClick={() => navigate(`/albums/${item.releaseId}`)}>
+                      {t('charts.openRelease', 'Open release')}
+                    </Button>
+                  ) : undefined
+                }
+              >
+                <ListItemAvatar>
+                  <CoverArt
+                    src={artworkUrlFor(item.artworkUrl) ?? undefined}
+                    alt={item.albumTitle}
+                    size={56}
+                    kind="album"
                   />
-                  <Box sx={{ display: 'flex', alignItems: 'center', color: change.color }}>
-                    {change.icon}
-                  </Box>
-                </ListItem>
-                <Divider variant="inset" component="li" />
-              </React.Fragment>
-            );
-          })}
-        </List>
+                </ListItemAvatar>
+                <ListItemText
+                  slotProps={{ primary: { component: 'div' }, secondary: { component: 'div' } }}
+                  primary={
+                    <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
+                      #{item.rank} {item.albumTitle}
+                    </Typography>
+                  }
+                  secondary={
+                    <Typography variant="body2" color="text.secondary">
+                      {item.artistName}
+                      {item.releaseYear ? ` · ${item.releaseYear}` : ''}
+                    </Typography>
+                  }
+                />
+              </ListItem>
+            ))}
+          </List>
+        )}
       </Box>
     );
   }
 
   return (
     <Box>
-      <Typography variant="h4" gutterBottom>{t('nav.charts')}</Typography>
-
-      {charts.length === 0 ? (
-        <Typography color="text.secondary">{t('charts.noCharts', 'No charts available.')}</Typography>
+      {header}
+      {loading ? (
+        <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
+          <CircularProgress />
+        </Box>
+      ) : charts.length === 0 ? (
+        <Typography color="text.secondary">{t('charts.noCharts')}</Typography>
       ) : (
         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
           {charts.map((chart) => (
             <Card
-              key={chart.id}
-              sx={{ width: 220, cursor: 'pointer' }}
-              onClick={() => handleChartClick(chart.id)}
+              key={chart.slug}
+              sx={{ width: 300, cursor: 'pointer', display: 'flex', flexDirection: 'column' }}
+              onClick={() => void openChart(chart.slug)}
             >
-              <CardActionArea>
-                <CardMedia
-                  component="img"
-                  height="180"
-                  image={chart.imageUrl || '/placeholder.png'}
-                  alt={chart.name}
-                  sx={{ objectFit: 'cover' }}
-                />
-                <CardContent>
-                  <Typography variant="h6" noWrap>
-                    {chart.name}
-                  </Typography>
-                  {chart.description && (
-                    <Typography variant="body2" color="text.secondary" noWrap>
-                      {chart.description}
-                    </Typography>
-                  )}
+              <CardContent sx={{ flexGrow: 1 }}>
+                <Typography variant="h6" gutterBottom>
+                  {chart.title}
+                </Typography>
+                <Stack direction="row" spacing={1} sx={{ mb: 1, flexWrap: 'wrap' }}>
+                  {chart.year && <Chip size="small" label={chart.year} />}
+                  {chart.sourceName && <Chip size="small" label={chart.sourceName} variant="outlined" />}
                   <Chip
-                    label={`${chart.trackCount} tracks`}
                     size="small"
-                    sx={{ mt: 1 }}
+                    variant="outlined"
+                    label={t('charts.itemCount', { total: chart.itemCount })}
                   />
-                </CardContent>
-              </CardActionArea>
+                </Stack>
+                {chart.description && (
+                  <Typography variant="body2" color="text.secondary">
+                    {chart.description}
+                  </Typography>
+                )}
+              </CardContent>
             </Card>
           ))}
         </Box>

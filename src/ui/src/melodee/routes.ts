@@ -26,6 +26,9 @@ export const MELODEE_ROUTES = {
 
   // Catalog.
   artists: () => '/artists',
+  /** Curated release charts. */
+  charts: () => '/charts',
+  chart: (slug: string) => `/charts/${id(slug)}`,
   artist: (artistId: string) => `/artists/${id(artistId)}`,
   releases: () => '/releases',
   release: (releaseId: string) => `/releases/${id(releaseId)}`,

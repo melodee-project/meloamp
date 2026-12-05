@@ -720,7 +720,12 @@
     "trackNumber": "Track"
   },
   "charts": {
-    "noCharts": "No charts available."
+    "noCharts": "No charts available.",
+    "loadError": "Failed to load charts.",
+    "detailError": "Failed to load chart.",
+    "backToCharts": "All charts",
+    "itemCount": "{{total}} releases",
+    "openRelease": "Open release"
   },
   "equalizer": {
     "saveAsNewPreset": "Save as New Preset",
