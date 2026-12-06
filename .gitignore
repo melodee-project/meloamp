@@ -3,7 +3,9 @@ node_modules/
 /.pnp.cjs
 /.pnp
 .pnp.js
-.yarn
+**/.yarn/*
+!**/.yarn/patches/
+!**/.yarn/patches/**
 /yarn.lock
 
 # Testing

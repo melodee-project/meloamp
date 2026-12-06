@@ -145,6 +145,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Queue additions, removals, ratings, and played flags survive disabling shuffle. Undo keeps a valid current track and preserves shuffle order.
 - M3U imports resolve library IDs or artist/title/album metadata, preserve repeated entries, and report unmatched tracks. Empty matches no longer create empty playlists; exports include song IDs for reliable round trips.
 
+### Security
+- **All 49 open Dependabot security advisories are resolved.** The UI and
+  Electron dependency trees now force `cross-spawn` 7.1.2, `tar` 8.1.3, `glob`
+  14.0.7 and `minimatch` 11.0.10. `tar` 8 and `glob` 14 required small Yarn
+  patches for `node-gyp` and `@electron/asar`; both are committed under each
+  package's `.yarn/patches` directory. `yarn npm audit --recursive` reports no
+  security advisories for either package. Three non-security deprecation
+  notices remain in Electron's transitive tree (`abstract-socket`, `boolean`
+  and `lodash.isequal`); they are not Dependabot security alerts.
+
 ## [1.5.0] - 2026-11-11
 
 ### Changed
