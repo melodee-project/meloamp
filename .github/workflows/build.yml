@@ -35,6 +35,8 @@ jobs:
         working-directory: src/ui
         run: yarn install --immutable
 
+      # vite.config.ts loads src/electron/melodeeRelay.js for the dev relay,
+      # and that module requires the Electron dependency tree.
       - name: Install Electron dependencies
         working-directory: src/electron
         run: yarn install --immutable
@@ -67,6 +69,12 @@ jobs:
 
       - name: Install UI dependencies
         working-directory: src/ui
+        run: yarn install --immutable
+
+      # vite.config.ts loads src/electron/melodeeRelay.js for the dev relay,
+      # and that module requires the Electron dependency tree.
+      - name: Install Electron dependencies
+        working-directory: src/electron
         run: yarn install --immutable
 
       - name: Run UI tests with coverage thresholds
@@ -106,6 +114,12 @@ jobs:
 
       - name: Install UI dependencies
         working-directory: src/ui
+        run: yarn install --immutable
+
+      # vite.config.ts loads src/electron/melodeeRelay.js for the dev relay,
+      # and that module requires the Electron dependency tree.
+      - name: Install Electron dependencies
+        working-directory: src/electron
         run: yarn install --immutable
 
       - name: Build UI (Vite)
