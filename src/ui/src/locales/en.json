@@ -41,7 +41,16 @@
     "reset": "Reset",
     "clear": "Clear",
     "remove": "Remove",
-    "play": "Play"
+    "play": "Play",
+    "pin": "Pin",
+    "unpin": "Unpin"
+  },
+  "listenerState": {
+    "controls": "Listener controls",
+    "favoriteError": "Failed to update favorite.",
+    "ratingError": "Failed to update rating.",
+    "dislikeError": "Failed to update dislike.",
+    "pinError": "Failed to update pin."
   },
   "empty": {
     "noSongs": "No songs found",
@@ -862,7 +871,7 @@
     "loadedCount": "{{total}} loaded"
   },
   "native": {
-    "trackRatingsOnly": "Favorites, dislikes, and ratings are available for individual tracks. Album and artist ratings are not available on this server.",
+    "albumArtistFiltersUnavailable": "Album and artist favorites and ratings are not available in this view yet.",
     "noMatches": "No matching tracks.",
     "artistLookupUnavailable": "Artist discovery from external providers is not available in MeloAmp. Search the catalog to find artists already in your library.",
     "requestsUnavailable": "Music requests are not supported by the current Melodee API.",

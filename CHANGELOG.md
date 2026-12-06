@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **Melodee contract 1.3.0 and catalog-detail listener state.** The vendored
+  OpenAPI artifact is now 1.3.0. Artist, release and track detail responses
+  carry the caller's `listenerState` (favorite, rating, dislike and pin), so the
+  detail pages initialize their controls from one response instead of a second
+  listener-state request. Artist and release pages now expose the native
+  favorite, rating, dislike and pin mutations, and the track page gains a pin
+  control.
 - **The desktop client now reads the native CMA catalog.** Dashboard, artist /
   release / track browse and detail pages, the playlist list and the playlist
   picker use `melodee/api.ts` (`/artists`, `/releases`, `/tracks`, `/playlists`,

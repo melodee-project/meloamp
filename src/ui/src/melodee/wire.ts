@@ -79,6 +79,7 @@ export interface WireArtistDetail {
   releases: WireReleasePage;
   revision: number;
   trackCreditCount: number;
+  listenerState?: WireListenerState;
   sortName?: string | null;
 }
 
@@ -98,6 +99,7 @@ export interface WireReleaseDetail {
   revision: number;
   title: string;
   tracks: WireMembership[];
+  listenerState?: WireListenerState;
 }
 
 /** @schema PageTrack */
@@ -118,6 +120,7 @@ export interface WireTrackDetail {
   revision: number;
   title: string;
   durationMs?: number | null;
+  listenerState?: WireListenerState;
   preferredAsset?: WirePreferredAsset;
 }
 
@@ -147,12 +150,47 @@ export interface WireFavorite {
   trackId: string;
 }
 
-/** Favorite, rating and dislike are independent facts on the canonical Track. */
-/** @schema TrackListenerState */
-export interface WireTrackListenerState {
+/** @schema ArtistFavorite */
+export interface WireArtistFavorite {
+  artistId: string;
+  favorite: boolean;
+}
+
+/** @schema ReleaseFavorite */
+export interface WireReleaseFavorite {
+  favorite: boolean;
+  releaseId: string;
+}
+
+/**
+ * Favorite, rating, dislike and pin are independent listener facts. Melodee
+ * nests this shape in artist, release and track details, so the client reads it
+ * from the detail response instead of issuing a second state request.
+ */
+/** @schema ListenerState */
+export interface WireListenerState {
   disliked: boolean;
   favorite: boolean;
+  pinned: boolean;
   rating: number | null;
+}
+
+/** @schema ArtistPin */
+export interface WireArtistPin {
+  artistId: string;
+  pinned: boolean;
+}
+
+/** @schema ReleasePin */
+export interface WireReleasePin {
+  pinned: boolean;
+  releaseId: string;
+}
+
+/** @schema TrackPin */
+export interface WireTrackPin {
+  pinned: boolean;
+  trackId: string;
 }
 
 /** @schema PlayResult */
@@ -521,6 +559,9 @@ export interface WireMqlField {
   kind: "string" | "int" | "bool";
   name: string;
   nullable: boolean;
+  cost?: "indexed" | "related" | "aggregate";
+  scope?: "catalog" | "current_listener" | "community";
+  sortable?: boolean;
 }
 
 /** @schema MqlError */
@@ -649,6 +690,12 @@ export interface WirePlaylistCreate {
   concert?: WirePlaylistConcert;
 }
 
+/** @schema DynamicPlaylistResultPolicy */
+export interface WireDynamicPlaylistResultPolicy {
+  maxTracks: number;
+  order: "title_asc" | "title_desc" | "random" | "play_count_desc" | "last_played_desc" | "rating_desc";
+}
+
 /** @schema PlaylistUpdate */
 export interface WirePlaylistUpdate {
   revision: number;
@@ -657,6 +704,7 @@ export interface WirePlaylistUpdate {
   visibility?: 'private' | 'public';
   mqlQuery?: string;
   concert?: WirePlaylistConcert;
+  resultPolicy?: WireDynamicPlaylistResultPolicy | null;
 }
 
 /** @schema PlaylistEntryCreate */

@@ -11,50 +11,55 @@ import { melodeeDelete, melodeeGet, melodeePost, melodeePut, melodeeRequest } fr
 import { MELODEE_ROUTES as R } from './routes';
 import type {
   WireArtistDetail,
-  WireMqlExecuteRequest,
-  WireMqlValidateRequest,
-  WirePlayRequest,
-  WirePlaylistCreate,
-  WirePlaylistEntryCreate,
-  WirePlaylistEntryMove,
-  WirePlaylistImport,
-  WirePlaylistReorder,
-  WirePlaylistUpdate,
-  WireRatingUpdate,
-  WireShareCreate,
+  WireArtistFavorite,
   WireArtistPage,
-  WireChartDetail,
-  WireChartPage,
+  WireArtistPin,
   WireAutoplayPage,
   WireCapabilities,
+  WireChartDetail,
+  WireChartPage,
   WireFavorite,
   WireGenreRegistry,
   WireHistoryPage,
+  WireListenerState,
   WireListeningStats,
+  WireMqlExecuteRequest,
   WireMqlExecution,
   WireMqlRegistry,
+  WireMqlValidateRequest,
   WireMqlValidation,
   WireNotificationInbox,
   WireNotificationMarked,
+  WirePlayRequest,
+  WirePlayResult,
   WirePlaylist,
   WirePlaylistAddedEntry,
+  WirePlaylistCreate,
   WirePlaylistDetail,
+  WirePlaylistEntryCreate,
+  WirePlaylistEntryMove,
   WirePlaylistExport,
+  WirePlaylistImport,
   WirePlaylistImportResult,
   WirePlaylistPage,
+  WirePlaylistReorder,
   WirePlaylistRevision,
-  WirePlayResult,
+  WirePlaylistUpdate,
   WirePrincipal,
+  WireRatingUpdate,
   WireRecentPage,
   WireReleaseDetail,
+  WireReleaseFavorite,
   WireReleasePage,
+  WireReleasePin,
   WireSearch,
+  WireShareCreate,
   WireShareCreated,
   WireShareList,
   WireShareRecipientView,
   WireTrackDetail,
-  WireTrackListenerState,
   WireTrackPage,
+  WireTrackPin,
 } from './wire';
 
 /** A URL-encoded query string from defined values only. */
@@ -133,15 +138,39 @@ export const melodeeApi = {
   addFavorite: (trackId: string) => melodeePut<WireFavorite>(R.favorite(trackId)),
   removeFavorite: (trackId: string) => melodeeDelete<WireFavorite>(R.favorite(trackId)),
 
-  // ---- listener state (rating, like, dislike) ----
+  // ---- listener state (favorite, rating, dislike, pin) ----
 
-  listenerState: (trackId: string, signal?: AbortSignal) => melodeeGet<WireTrackListenerState>(R.listenerState(trackId), signal),
+  listenerState: (trackId: string, signal?: AbortSignal) => melodeeGet<WireListenerState>(R.listenerState(trackId), signal),
   setRating: (trackId: string, rating: number) =>
     melodeePut<void>(R.rating(trackId), { rating } satisfies WireRatingUpdate),
   clearRating: (trackId: string) => melodeeDelete<void>(R.rating(trackId)),
   /** Dislike is a stored state, so the contract spells it `PUT`, not `POST`. */
   setDislike: (trackId: string) => melodeePut<void>(R.dislike(trackId)),
   clearDislike: (trackId: string) => melodeeDelete<void>(R.dislike(trackId)),
+  setTrackPin: (trackId: string) => melodeePut<WireTrackPin>(R.trackPin(trackId)),
+  removeTrackPin: (trackId: string) => melodeeDelete<WireTrackPin>(R.trackPin(trackId)),
+
+  // Artist and release listener state (contract 1.3.0). Detail responses nest
+  // the current facts; these calls change one independent fact at a time.
+  addArtistFavorite: (artistId: string) => melodeePut<WireArtistFavorite>(R.artistFavorite(artistId)),
+  removeArtistFavorite: (artistId: string) => melodeeDelete<WireArtistFavorite>(R.artistFavorite(artistId)),
+  setArtistRating: (artistId: string, rating: number) =>
+    melodeePut<void>(R.artistRating(artistId), { rating } satisfies WireRatingUpdate),
+  clearArtistRating: (artistId: string) => melodeeDelete<void>(R.artistRating(artistId)),
+  setArtistDislike: (artistId: string) => melodeePut<void>(R.artistDislike(artistId)),
+  clearArtistDislike: (artistId: string) => melodeeDelete<void>(R.artistDislike(artistId)),
+  setArtistPin: (artistId: string) => melodeePut<WireArtistPin>(R.artistPin(artistId)),
+  removeArtistPin: (artistId: string) => melodeeDelete<WireArtistPin>(R.artistPin(artistId)),
+
+  addReleaseFavorite: (releaseId: string) => melodeePut<WireReleaseFavorite>(R.releaseFavorite(releaseId)),
+  removeReleaseFavorite: (releaseId: string) => melodeeDelete<WireReleaseFavorite>(R.releaseFavorite(releaseId)),
+  setReleaseRating: (releaseId: string, rating: number) =>
+    melodeePut<void>(R.releaseRating(releaseId), { rating } satisfies WireRatingUpdate),
+  clearReleaseRating: (releaseId: string) => melodeeDelete<void>(R.releaseRating(releaseId)),
+  setReleaseDislike: (releaseId: string) => melodeePut<void>(R.releaseDislike(releaseId)),
+  clearReleaseDislike: (releaseId: string) => melodeeDelete<void>(R.releaseDislike(releaseId)),
+  setReleasePin: (releaseId: string) => melodeePut<WireReleasePin>(R.releasePin(releaseId)),
+  removeReleasePin: (releaseId: string) => melodeeDelete<WireReleasePin>(R.releasePin(releaseId)),
 
   // ---- playback history ----
 

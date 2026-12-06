@@ -1,10 +1,12 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { I18nextProvider } from 'react-i18next';
 import { ThemeProvider, createTheme } from '@mui/material';
 import ArtistDetailView from './ArtistDetailView';
 import { setupApiMock, cleanupApiMock } from '../test/apiMock';
+import { MOCK_ARTIST_DETAIL } from '../test/melodeeFixtures';
+import { relayJson, setupRelayFetchMock } from '../test/relayFetchMock';
 import { testI18n } from '../test/testUtils';
 
 const theme = createTheme({ palette: { mode: 'light' } });
@@ -30,9 +32,10 @@ describe('ArtistDetailView', () => {
     cleanupApiMock();
   });
 
-  test('shows loading state initially', () => {
+  test('shows loading state initially', async () => {
     renderWithProviders(<ArtistDetailView />, { route: '/artists/artist-1' });
     expect(screen.getByRole('progressbar')).toBeInTheDocument();
+    await screen.findAllByText('Artist One');
   });
 
   test('shows artist name after loading', async () => {
@@ -45,5 +48,84 @@ describe('ArtistDetailView', () => {
     await waitFor(() => {
       expect(screen.getByText('Albums')).toBeInTheDocument();
     });
+  });
+
+  test('initializes the controls from the nested listenerState without a state request', async () => {
+    const relay = setupRelayFetchMock({
+      'GET /artists/artist-1': () =>
+        relayJson(200, {
+          ...MOCK_ARTIST_DETAIL,
+          listenerState: { favorite: true, rating: 2, disliked: true, pinned: true },
+        }),
+    });
+
+    renderWithProviders(<ArtistDetailView />, { route: '/artists/artist-1' });
+
+    await screen.findAllByText('Artist One');
+    const controls = screen.getByRole('group', { name: 'Listener controls' });
+    expect(within(controls).getByRole('button', { name: 'Unfavorite' })).toBeInTheDocument();
+    expect(within(controls).getByRole('button', { name: 'Remove Dislike' })).toBeInTheDocument();
+    expect(within(controls).getByRole('button', { name: 'Unpin' })).toBeInTheDocument();
+    expect(within(controls).getByRole('radio', { name: '2 Stars' })).toBeChecked();
+    expect(relay.requests.filter((request) => request.path.includes('/listener-state'))).toEqual([]);
+  });
+
+  test('mutations call the artist listener routes', async () => {
+    const relay = setupRelayFetchMock({
+      'GET /artists/artist-1': () =>
+        relayJson(200, {
+          ...MOCK_ARTIST_DETAIL,
+          listenerState: { favorite: true, rating: 2, disliked: true, pinned: true },
+        }),
+    });
+
+    renderWithProviders(<ArtistDetailView />, { route: '/artists/artist-1' });
+    await screen.findAllByText('Artist One');
+    const controls = screen.getByRole('group', { name: 'Listener controls' });
+
+    fireEvent.click(within(controls).getByRole('button', { name: 'Unfavorite' }));
+    await waitFor(() => expect(within(controls).getByRole('button', { name: 'Favorite' })).toBeInTheDocument());
+    fireEvent.click(within(controls).getByRole('button', { name: 'Favorite' }));
+    await waitFor(() => expect(within(controls).getByRole('button', { name: 'Unfavorite' })).toBeInTheDocument());
+
+    fireEvent.click(within(controls).getByRole('button', { name: 'Remove Dislike' }));
+    await waitFor(() => expect(within(controls).getByRole('button', { name: 'Dislike' })).toBeInTheDocument());
+    fireEvent.click(within(controls).getByRole('button', { name: 'Dislike' }));
+    await waitFor(() => expect(within(controls).getByRole('button', { name: 'Remove Dislike' })).toBeInTheDocument());
+
+    fireEvent.click(within(controls).getByRole('button', { name: 'Unpin' }));
+    await waitFor(() => expect(within(controls).getByRole('button', { name: 'Pin' })).toBeInTheDocument());
+    fireEvent.click(within(controls).getByRole('button', { name: 'Pin' }));
+    await waitFor(() => expect(within(controls).getByRole('button', { name: 'Unpin' })).toBeInTheDocument());
+
+    fireEvent.click(within(controls).getByRole('radio', { name: '5 Stars' }));
+    await waitFor(() => expect(within(controls).getByRole('radio', { name: '5 Stars' })).toBeChecked());
+
+    expect(relay.requests).toEqual(expect.arrayContaining([
+      expect.objectContaining({ method: 'DELETE', path: expect.stringMatching(/\/artists\/artist-1\/favorite$/) }),
+      expect.objectContaining({ method: 'PUT', path: expect.stringMatching(/\/artists\/artist-1\/favorite$/) }),
+      expect.objectContaining({ method: 'DELETE', path: expect.stringMatching(/\/artists\/artist-1\/dislike$/) }),
+      expect.objectContaining({ method: 'PUT', path: expect.stringMatching(/\/artists\/artist-1\/dislike$/) }),
+      expect.objectContaining({ method: 'DELETE', path: expect.stringMatching(/\/artists\/artist-1\/pin$/) }),
+      expect.objectContaining({ method: 'PUT', path: expect.stringMatching(/\/artists\/artist-1\/pin$/) }),
+      expect.objectContaining({ method: 'PUT', path: expect.stringMatching(/\/artists\/artist-1\/rating$/), body: { rating: 5 } }),
+    ]));
+  });
+
+  test('surfaces a failed mutation and keeps the previous state', async () => {
+    setupRelayFetchMock({
+      'GET /artists/artist-1': () => relayJson(200, MOCK_ARTIST_DETAIL),
+      'PUT /artists/artist-1/favorite': () =>
+        relayJson(500, { error: { code: 'internal_error', message: 'Favorites are unavailable.' } }),
+    });
+
+    renderWithProviders(<ArtistDetailView />, { route: '/artists/artist-1' });
+    await screen.findAllByText('Artist One');
+    const controls = screen.getByRole('group', { name: 'Listener controls' });
+
+    fireEvent.click(within(controls).getByRole('button', { name: 'Favorite' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Favorites are unavailable.');
+    expect(within(controls).getByRole('button', { name: 'Favorite' })).toBeInTheDocument();
   });
 });

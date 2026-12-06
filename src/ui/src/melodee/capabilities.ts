@@ -25,9 +25,10 @@
  */
 
 /**
- * The contract marks every member required, so this type does too; readers
- * still check defensively, because a document written by a future or non-Melodee
- * proxy is exactly the case the probe exists to survive.
+ * The contract marks the operational members required and leaves the
+ * dynamic-playlist block optional; readers still check defensively, because a
+ * document written by a future or non-Melodee proxy is exactly the case the
+ * probe exists to survive.
  */
 /** @schema Capabilities */
 export interface WireCapabilities {
@@ -49,6 +50,25 @@ export interface WireCapabilities {
   playMinimumPlayedMs: number;
   /** Minimum played fraction (basis points, 10000 = 100%) to be recorded. */
   playMinimumFractionBasisPoints: number;
+  /** Dynamic-playlist limits, or null where the server does not support them. */
+  dynamicPlaylists?: WireDynamicPlaylistCapabilities | null;
+}
+
+/** @schema DynamicPlaylistCapabilities */
+export interface WireDynamicPlaylistCapabilities {
+  definitionSchemaVersion: 'melodee-dynamic-playlist/1';
+  evaluationTtlSeconds: number;
+  maxPageSize: number;
+  maxTracks: number;
+  snapshotSchemaVersion: 'melodee-playlist-snapshot/1';
+  supportedOrders: (
+    | 'title_asc'
+    | 'title_desc'
+    | 'random'
+    | 'play_count_desc'
+    | 'last_played_desc'
+    | 'rating_desc'
+  )[];
 }
 
 /** The API family this client implements. */
@@ -57,7 +77,7 @@ export const SUPPORTED_API_VERSION = 'v1';
 /**
  * `GET /api/v1/auth/capabilities` — the one public Melodee document.
  *
- * The contract's `AuthCapabilities` schema (openapi 1.1.0). MeloAmp only needs
+ * The contract's `AuthCapabilities` schema (openapi 1.3.0). MeloAmp only needs
  * it to answer "is this a Melodee server?" before a credential exists, so the
  * method objects are kept loose: a server that adds a sign-in method must not
  * stop looking like Melodee.

@@ -1,10 +1,9 @@
 /**
  * Artist page, read from `GET /artists/{id}`.
  *
- * The native detail carries the artist's releases in the same response, so the
- * page needs one request. There is no artist-level favorite/dislike in the
- * contract (listener state is per Track), so those controls are gone rather
- * than being wired to an endpoint that does not exist.
+ * The native detail carries the artist's releases and the caller's nested
+ * `listenerState` in the same response, so the page needs one request and no
+ * separate listener-state read.
  */
 
 import React, { useMemo, useState } from 'react';
@@ -26,11 +25,13 @@ import { ArrowDownward, ArrowUpward } from '@mui/icons-material';
 import { useTranslation } from 'react-i18next';
 
 import AlbumCard from '../components/AlbumCard';
+import ListenerStateControls from '../components/ListenerStateControls';
 import { useApiEffect } from '../hooks/useApiEffect';
 import { getErrorMessage } from '../utils/errors';
 import { melodeeApi } from '../melodee/api';
 import { albumFromCatalog, artistFromCatalog } from '../melodee/catalogView';
 import type { Album, Artist } from '../apiModels';
+import type { WireListenerState } from '../melodee/wire';
 
 type AlbumSortField = 'title' | 'year';
 
@@ -39,6 +40,7 @@ export default function ArtistDetailView() {
   const { t } = useTranslation();
   const [artist, setArtist] = useState<Artist | null>(null);
   const [albums, setAlbums] = useState<Album[]>([]);
+  const [listenerState, setListenerState] = useState<WireListenerState | undefined>(undefined);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [sortBy, setSortBy] = useState<AlbumSortField>('year');
@@ -54,6 +56,7 @@ export default function ArtistDetailView() {
         if (signal.aborted) return;
         setArtist(artistFromCatalog(detail));
         setAlbums(detail.releases.items.map(albumFromCatalog));
+        setListenerState(detail.listenerState);
       } catch (cause) {
         if (signal.aborted) return;
         setError(getErrorMessage(cause, t('artistDetail.loadError', 'Failed to load artist.')));
@@ -106,6 +109,9 @@ export default function ArtistDetailView() {
             <Typography variant="subtitle1">
               {t('artistDetail.songs')}: {artist.songCount}
             </Typography>
+            <Box sx={{ mt: 2 }}>
+              <ListenerStateControls target={{ kind: 'artist', id: artist.id }} initial={listenerState} />
+            </Box>
           </CardContent>
         </Box>
       </Card>

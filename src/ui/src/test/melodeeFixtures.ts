@@ -15,6 +15,7 @@ import type {
   WireCapabilities,
   WireListeningStats,
   WireRelease,
+  WireReleaseDetail,
   WireDeviceCode,
   WireDeviceToken,
   WirePlaylist,
@@ -124,6 +125,7 @@ export function mockTrackDetail(overrides: Partial<WireTrackDetail> = {}): WireT
         displayTitle: null,
       },
     ],
+    listenerState: { favorite: false, rating: null, disliked: false, pinned: false },
     ...overrides,
   };
 }
@@ -191,12 +193,13 @@ export const MOCK_RELEASES: WireRelease[] = [
 ];
 
 /** A release detail with two memberships, for the album play action. */
-export const MOCK_RELEASE_DETAIL = {
+export const MOCK_RELEASE_DETAIL: WireReleaseDetail = {
   ...MOCK_RELEASES[0]!,
   tracks: [
     { id: 'membership-1', discNumber: 1, isAddition: false, position: 1, track: { id: 'track-1', title: 'Song One' } },
     { id: 'membership-2', discNumber: 1, isAddition: false, position: 2, track: { id: 'track-2', title: 'Song Two' } },
   ],
+  listenerState: { favorite: false, rating: null, disliked: false, pinned: false },
 };
 
 /** Bare track rows for the songs page. */
@@ -216,6 +219,7 @@ export const MOCK_ARTIST_DETAIL: WireArtistDetail = {
   revision: 1,
   sortName: 'Artist One',
   releases: { items: MOCK_RELEASES, nextCursor: undefined },
+  listenerState: { favorite: false, rating: null, disliked: false, pinned: false },
 };
 
 /** Track detail used by the song page. */

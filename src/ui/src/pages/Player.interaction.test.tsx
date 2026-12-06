@@ -89,7 +89,7 @@ describe('Player listener actions', () => {
     getMockApi().resetHandlers();
     getMockApi().onGet('/user/songs/liked').reply(403);
     const relay = setupRelayFetchMock({
-      'GET /tracks/track-1/listener-state': () => relayJson(200, { favorite, rating: null, disliked: false }),
+      'GET /tracks/track-1/listener-state': () => relayJson(200, { favorite, rating: null, disliked: false, pinned: false }),
       'PUT /tracks/track-1/favorite': () => {
         favorite = true;
         return relayJson(200, { trackId: 'track-1', favorite });

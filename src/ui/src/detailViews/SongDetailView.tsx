@@ -1,18 +1,19 @@
 /**
- * Track page, read from `GET /tracks/{id}` plus the listener state document.
+ * Track page, read from `GET /tracks/{id}`.
  *
- * Artist and release context comes from the track's credits and memberships;
- * favorite, rating and dislike are independent facts on the Track, so they are
- * loaded and mutated through the listener-state endpoints.
+ * Artist and release context comes from the track's credits and memberships.
+ * The detail's nested `listenerState` carries the caller's favorite, rating,
+ * dislike and pin facts, so no separate listener-state request is needed.
  */
 
 import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Box, Typography, CircularProgress, Card, CardContent, IconButton, Tooltip, Rating, Stack } from '@mui/material';
-import { Favorite, FavoriteBorder, ThumbDown, ThumbDownOffAlt, PlayArrow, QueueMusic, SkipNext, AlbumOutlined } from '@mui/icons-material';
+import { Box, Typography, CircularProgress, Card, CardContent, IconButton, Tooltip, Stack } from '@mui/material';
+import { PlayArrow, QueueMusic, SkipNext, AlbumOutlined } from '@mui/icons-material';
 import { useTranslation } from 'react-i18next';
 
 import MiniArtistCard from '../components/MiniArtistCard';
+import ListenerStateControls from '../components/ListenerStateControls';
 import { useApiEffect } from '../hooks/useApiEffect';
 import { getErrorMessage } from '../utils/errors';
 import { useQueueStore } from '../queueStore';
@@ -20,6 +21,7 @@ import { toQueueSong } from '../components/toQueueSong';
 import { melodeeApi } from '../melodee/api';
 import { formatDuration, songFromCatalog } from '../melodee/catalogView';
 import type { Artist, Song } from '../apiModels';
+import type { WireListenerState } from '../melodee/wire';
 
 export default function SongDetailView() {
   const { id } = useParams<{ id: string }>();
@@ -35,10 +37,7 @@ export default function SongDetailView() {
   const [genres, setGenres] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [favorite, setFavorite] = useState(false);
-  const [disliked, setDisliked] = useState(false);
-  const [rating, setRating] = useState(0);
-  const [busy, setBusy] = useState(false);
+  const [listenerState, setListenerState] = useState<WireListenerState | undefined>(undefined);
   const [artBroken, setArtBroken] = useState(false);
 
   useApiEffect(
@@ -47,11 +46,9 @@ export default function SongDetailView() {
       setLoading(true);
       setError(null);
       try {
-        const [detail, state] = await Promise.all([
-          melodeeApi.track(id, signal),
-          melodeeApi.listenerState(id, signal).catch(() => null),
-        ]);
+        const detail = await melodeeApi.track(id, signal);
         if (signal.aborted) return;
+        const state = detail.listenerState;
 
         const membership = detail.memberships.find((entry) => !entry.isAddition) ?? detail.memberships[0];
         const credit = [...detail.credits]
@@ -63,10 +60,10 @@ export default function SongDetailView() {
           release: membership
             ? { id: membership.releaseId, title: membership.releaseTitle }
             : null,
-          favorite: detail.favorite,
+          favorite: state?.favorite ?? detail.favorite,
         });
         mapped.songNumber = membership?.position ?? 0;
-        mapped.userStarred = detail.favorite;
+        mapped.userStarred = state?.favorite ?? detail.favorite;
 
         setSong(mapped);
         setArtist(
@@ -89,9 +86,7 @@ export default function SongDetailView() {
         setAlbumTitle(membership?.releaseTitle ?? '');
         setAlbumYear(null);
         setGenres(detail.genres);
-        setFavorite(detail.favorite);
-        setDisliked(state?.disliked ?? false);
-        setRating(state?.rating ?? 0);
+        setListenerState(state);
       } catch (cause) {
         if (signal.aborted) return;
         setError(getErrorMessage(cause, t('songDetail.loadError', 'Failed to load song.')));
@@ -101,54 +96,6 @@ export default function SongDetailView() {
     },
     [id, t],
   );
-
-  const handleFavorite = async () => {
-    if (!song) return;
-    setBusy(true);
-    try {
-      const next = !favorite;
-      if (next) await melodeeApi.addFavorite(song.id);
-      else await melodeeApi.removeFavorite(song.id);
-      setFavorite(next);
-      if (next) {
-        setDisliked(false);
-        setRating(0);
-      }
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleDislike = async () => {
-    if (!song) return;
-    setBusy(true);
-    try {
-      const next = !disliked;
-      if (next) await melodeeApi.setDislike(song.id);
-      else await melodeeApi.clearDislike(song.id);
-      setDisliked(next);
-      if (next) {
-        setFavorite(false);
-        setRating(0);
-      }
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleRating = async (_event: React.SyntheticEvent, value: number | null) => {
-    if (!song) return;
-    const next = value ?? 0;
-    setBusy(true);
-    try {
-      if (next > 0) await melodeeApi.setRating(song.id, next);
-      else await melodeeApi.clearRating(song.id);
-      setRating(next);
-      if (next > 0) setDisliked(false);
-    } finally {
-      setBusy(false);
-    }
-  };
 
   if (loading) return <Box sx={{ p: 4, textAlign: 'center' }}><CircularProgress /></Box>;
   if (error) return <Box sx={{ p: 4, textAlign: 'center', color: 'error.main' }}>{error}</Box>;
@@ -207,22 +154,8 @@ export default function SongDetailView() {
           </Box>
 
           <CardContent sx={{ flex: 1, pt: 0 }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3, flexWrap: 'wrap' }}>
-              <Tooltip title={favorite ? t('songCard.unfavorite') : t('songCard.favorite')}>
-                <span>
-                  <IconButton aria-label={favorite ? t('songCard.unfavorite') : t('songCard.favorite')} color={favorite ? 'primary' : 'default'} onClick={handleFavorite} disabled={busy} size="large">
-                    {favorite ? <Favorite /> : <FavoriteBorder />}
-                  </IconButton>
-                </span>
-              </Tooltip>
-              <Rating value={rating} onChange={handleRating} size="large" />
-              <Tooltip title={disliked ? t('songCard.unhate') : t('songCard.hate')}>
-                <span>
-                  <IconButton aria-label={disliked ? t('songCard.unhate') : t('songCard.hate')} color={disliked ? 'error' : 'default'} onClick={handleDislike} disabled={busy} size="large">
-                    {disliked ? <ThumbDown /> : <ThumbDownOffAlt />}
-                  </IconButton>
-                </span>
-              </Tooltip>
+            <Box sx={{ mb: 3 }}>
+              <ListenerStateControls target={{ kind: 'track', id: song.id }} initial={listenerState} size="large" />
             </Box>
 
             {artist && (

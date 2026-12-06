@@ -110,7 +110,7 @@ export function setupRelayFetchMock(overrides: Record<string, (init?: RequestIni
     if (method === 'GET' && pathname === '/stats/listening') return jsonResponse(200, MOCK_LISTENING_STATS);
     if (method === 'GET' && pathname === '/artists/artist-1') return jsonResponse(200, MOCK_ARTIST_DETAIL);
     if (method === 'GET' && pathname === '/tracks/track-1/listener-state') {
-      return jsonResponse(200, { favorite: false, rating: 0, disliked: false });
+      return jsonResponse(200, { favorite: false, rating: null, disliked: false, pinned: false });
     }
     if (method === 'GET' && pathname === '/tracks/track-1') return jsonResponse(200, MOCK_TRACK_DETAIL);
     if (method === 'PUT' && pathname === '/tracks/track-1/favorite') {
@@ -121,8 +121,48 @@ export function setupRelayFetchMock(overrides: Record<string, (init?: RequestIni
     }
     if (method === 'PUT' && pathname === '/tracks/track-1/rating') return relayNoContent();
     if (method === 'DELETE' && pathname === '/tracks/track-1/rating') return relayNoContent();
+    if (method === 'PUT' && pathname === '/tracks/track-1/dislike') return relayNoContent();
+    if (method === 'DELETE' && pathname === '/tracks/track-1/dislike') return relayNoContent();
+    if (method === 'PUT' && pathname === '/tracks/track-1/pin') {
+      return jsonResponse(200, { trackId: 'track-1', pinned: true });
+    }
+    if (method === 'DELETE' && pathname === '/tracks/track-1/pin') {
+      return jsonResponse(200, { trackId: 'track-1', pinned: false });
+    }
+    if (method === 'PUT' && pathname === '/artists/artist-1/favorite') {
+      return jsonResponse(200, { artistId: 'artist-1', favorite: true });
+    }
+    if (method === 'DELETE' && pathname === '/artists/artist-1/favorite') {
+      return jsonResponse(200, { artistId: 'artist-1', favorite: false });
+    }
+    if (method === 'PUT' && pathname === '/artists/artist-1/rating') return relayNoContent();
+    if (method === 'DELETE' && pathname === '/artists/artist-1/rating') return relayNoContent();
+    if (method === 'PUT' && pathname === '/artists/artist-1/dislike') return relayNoContent();
+    if (method === 'DELETE' && pathname === '/artists/artist-1/dislike') return relayNoContent();
+    if (method === 'PUT' && pathname === '/artists/artist-1/pin') {
+      return jsonResponse(200, { artistId: 'artist-1', pinned: true });
+    }
+    if (method === 'DELETE' && pathname === '/artists/artist-1/pin') {
+      return jsonResponse(200, { artistId: 'artist-1', pinned: false });
+    }
     if (method === 'GET' && pathname === `/releases/${MOCK_RELEASES[0]!.id}`) {
       return jsonResponse(200, MOCK_RELEASE_DETAIL);
+    }
+    if (method === 'PUT' && pathname === '/releases/release-1/favorite') {
+      return jsonResponse(200, { releaseId: 'release-1', favorite: true });
+    }
+    if (method === 'DELETE' && pathname === '/releases/release-1/favorite') {
+      return jsonResponse(200, { releaseId: 'release-1', favorite: false });
+    }
+    if (method === 'PUT' && pathname === '/releases/release-1/rating') return relayNoContent();
+    if (method === 'DELETE' && pathname === '/releases/release-1/rating') return relayNoContent();
+    if (method === 'PUT' && pathname === '/releases/release-1/dislike') return relayNoContent();
+    if (method === 'DELETE' && pathname === '/releases/release-1/dislike') return relayNoContent();
+    if (method === 'PUT' && pathname === '/releases/release-1/pin') {
+      return jsonResponse(200, { releaseId: 'release-1', pinned: true });
+    }
+    if (method === 'DELETE' && pathname === '/releases/release-1/pin') {
+      return jsonResponse(200, { releaseId: 'release-1', pinned: false });
     }
     if (path.endsWith('/auth/principal')) {
       return jsonResponse(200, {

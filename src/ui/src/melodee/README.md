@@ -86,6 +86,8 @@ as tested compatibility utilities; application screens do not use them.
 
 - Catalog, search and genres use `/artists`, `/releases`, `/tracks`, `/search`
   and `/genres`, with wire-to-card conversion in `catalogView.ts`.
+- Artist, release and track details read the caller's nested `listenerState` and
+  mutate favorite, rating, dislike and pin through the matching native routes.
 - My Library reads `/favorites` for likes and `/mql/execute` for dislikes,
   ratings and tracks rated four stars or higher. Advanced Search uses native
   MQL validation and execution, including continuation cursors.
@@ -103,12 +105,15 @@ as tested compatibility utilities; application screens do not use them.
 - Themes come from `themes/registry.ts`. Equalizer gains use `settings.ts` and
   update the player's Web Audio graph; named presets are stored locally.
 
-The current API has no album/artist listener ratings, music-request workflow,
-external artist-lookup search, remote playback-backend API, server theme packs
-or equalizer-preset API. Those screens explain the limitation or use existing
-local functionality. Account administration and playlist artwork are managed
-in the Melodee web administration interface; device sign-ins do not bypass
-interactive authorization requirements.
+Artist, release and track details expose the authenticated caller's favorite,
+rating, dislike and pin facts in their nested `listenerState`, and each detail
+page mutates them through the matching native routes. The current client does
+not yet offer album/artist library filters for those facts, a music-request
+workflow, external artist-lookup search, a remote playback-backend API, server
+theme packs or an equalizer-preset API. Those screens explain the client
+limitation or use existing local functionality. Account administration and
+playlist artwork are managed in the Melodee web administration interface;
+device sign-ins do not bypass interactive authorization requirements.
 
 ## Artwork caching
 

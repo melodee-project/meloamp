@@ -57,11 +57,11 @@ it.each([
 });
 
 it.each(['albums', 'artists'])(
-  'explains unsupported %s library ratings without issuing a request',
+  'explains that %s library filters are not implemented in this view',
   (type) => {
     const relay = setupRelayFetchMock();
     render(<FavoritesPage />, { initialEntries: [`/favorites?type=${type}&filter=rated`] });
-    expect(screen.getByRole('alert')).toHaveTextContent('individual tracks');
+    expect(screen.getByRole('alert')).toHaveTextContent('not available in this view yet');
     expect(relay.requests).toHaveLength(0);
   },
 );

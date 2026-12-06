@@ -1,9 +1,9 @@
 /**
  * Release page, read from `GET /releases/{id}`.
  *
- * The native detail carries the release's memberships, so the track list comes
- * from the same response. Listener state is per Track in this contract; the
- * release-level favorite/dislike/rating buttons had no endpoint and are gone.
+ * The native detail carries the release's memberships and the caller's nested
+ * `listenerState`, so the track list and every listener control come from the
+ * same response without a second state request.
  */
 
 import React, { useMemo, useState } from 'react';
@@ -25,6 +25,7 @@ import {
 import { AlbumOutlined, ArrowDownward, ArrowUpward, PlayArrow } from '@mui/icons-material';
 import { useTranslation } from 'react-i18next';
 
+import ListenerStateControls from '../components/ListenerStateControls';
 import MiniArtistCard from '../components/MiniArtistCard';
 import MiniSongCard from '../components/MiniSongCard';
 import { useApiEffect } from '../hooks/useApiEffect';
@@ -154,6 +155,7 @@ export default function AlbumDetailView() {
               <IconButton aria-label={t('albumDetail.playAlbum', 'Play Album')} onClick={handlePlayAlbum} color="success">
                 <PlayArrow />
               </IconButton>
+              <ListenerStateControls target={{ kind: 'release', id: release.id }} initial={release.listenerState} />
             </Box>
             <Box sx={{ mb: 2 }}>
               <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>

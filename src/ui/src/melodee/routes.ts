@@ -46,10 +46,22 @@ export const MELODEE_ROUTES = {
   favorite: (trackId: string) => `/tracks/${id(trackId)}/favorite`,
   favoriteState: (trackId: string) => `/tracks/${id(trackId)}/favorite`,
 
-  // Per-track listener state: favorite, rating and dislike are independent facts.
+  // Listener state: favorite, rating, dislike and pin are independent facts.
+  // Track details nest the state; the paths below mutate one fact at a time.
   listenerState: (trackId: string) => `/tracks/${id(trackId)}/listener-state`,
   rating: (trackId: string) => `/tracks/${id(trackId)}/rating`,
   dislike: (trackId: string) => `/tracks/${id(trackId)}/dislike`,
+  trackPin: (trackId: string) => `/tracks/${id(trackId)}/pin`,
+
+  // Artist and release listener state (contract 1.3.0).
+  artistFavorite: (artistId: string) => `/artists/${id(artistId)}/favorite`,
+  artistRating: (artistId: string) => `/artists/${id(artistId)}/rating`,
+  artistDislike: (artistId: string) => `/artists/${id(artistId)}/dislike`,
+  artistPin: (artistId: string) => `/artists/${id(artistId)}/pin`,
+  releaseFavorite: (releaseId: string) => `/releases/${id(releaseId)}/favorite`,
+  releaseRating: (releaseId: string) => `/releases/${id(releaseId)}/rating`,
+  releaseDislike: (releaseId: string) => `/releases/${id(releaseId)}/dislike`,
+  releasePin: (releaseId: string) => `/releases/${id(releaseId)}/pin`,
 
   // Playback events and history.
   plays: () => '/plays',

@@ -1,4 +1,4 @@
-/** Listener state belongs to canonical Tracks in the native API. */
+/** Track favorites and ratings use the native track endpoints. */
 import React from 'react';
 import { Alert, Box, Tabs, Tab, ToggleButtonGroup, ToggleButton, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
@@ -53,7 +53,7 @@ export default function FavoritesPage() {
         ))}
       </Tabs>
       {entity !== 'songs' ? (
-        <Alert severity="info">{t('native.trackRatingsOnly')}</Alert>
+        <Alert severity="info">{t('native.albumArtistFiltersUnavailable')}</Alert>
       ) : (
         <CursorSongList
           key={filter}
