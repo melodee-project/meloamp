@@ -5588,6 +5588,38 @@
           }
         }
       },
+      "CatalogStats": {
+        "type": "object",
+        "required": [
+          "plays",
+          "artists",
+          "releases",
+          "tracks",
+          "totalDurationMs"
+        ],
+        "properties": {
+          "plays": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "artists": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "releases": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tracks": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalDurationMs": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "PortableTrackRef": {
         "type": "object",
         "properties": {
@@ -19952,6 +19984,56 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication/authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authentication/authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/stats/catalog": {
+      "get": {
+        "operationId": "catalogStatistics",
+        "summary": "Instance catalog totals and qualified play count",
+        "description": "Instance-wide, not listener-scoped: active Artists, Releases and Tracks, the sum of known preferred durations, and the number of qualified plays recorded by the API. Only listening_event rows with qualification='qualified' count; imported summaries and legacy cumulative counters are not included.",
+        "tags": [
+          "catalog"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Catalog statistics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogStats"
                 }
               }
             }

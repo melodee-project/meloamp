@@ -16,6 +16,7 @@ import type {
   WireArtistPin,
   WireAutoplayPage,
   WireCapabilities,
+  WireCatalogStats,
   WireChartDetail,
   WireChartPage,
   WireFavorite,
@@ -211,6 +212,9 @@ export const melodeeApi = {
     params: { fromMillis?: number; toMillis?: number; timezone?: string; limit?: number } = {},
     signal?: AbortSignal,
   ) => melodeeGet<WireListeningStats>(R.listeningStats() + qs(params), signal),
+
+  /** Instance-wide catalog totals and the qualified play count. */
+  catalogStats: (signal?: AbortSignal) => melodeeGet<WireCatalogStats>(R.catalogStats(), signal),
 
   // ---- playlists ----
 

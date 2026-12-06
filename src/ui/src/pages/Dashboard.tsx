@@ -2,9 +2,9 @@
  * Home dashboard, read from the CMA API.
  *
  * The old page asked for administrator-only `/system/stats`, recent artists and
- * albums from endpoints the native server does not have. It now uses the
- * listener's own statistics (`/stats/listening`) and the catalog lists the
- * native contract publishes; the sections keep their card layouts.
+ * albums from endpoints the native server does not have. It now reads the
+ * instance-wide catalog and play totals from `/stats/catalog` for the cards,
+ * and the catalog lists the native contract publishes for the recent sections.
  */
 
 import React, { useState } from 'react';
@@ -23,17 +23,17 @@ import { readUserSettings } from '../settings';
 import { getErrorMessage } from '../utils/errors';
 import { melodeeApi } from '../melodee/api';
 import { albumFromCatalog, artistFromCatalog, playlistFromCatalog } from '../melodee/catalogView';
-import type { WireListeningStats } from '../melodee/wire';
+import type { WireCatalogStats } from '../melodee/wire';
 
-/** Turn the listener's listening totals into the dashboard's stat cards. */
-function statisticsFrom(stats: WireListeningStats): Statistic[] {
-  const hours = Math.round((stats.totals.playedMillis / 3_600_000) * 10) / 10;
+/** Turn the instance-wide catalog and play totals into the dashboard's cards. */
+function statisticsFrom(stats: WireCatalogStats): Statistic[] {
+  const hours = Math.round((stats.totalDurationMs / 3_600_000) * 10) / 10;
   return [
-    { type: StatisticType.COUNT, title: 'plays', data: String(stats.totals.plays) },
+    { type: StatisticType.COUNT, title: 'plays', data: String(stats.plays) },
     { type: StatisticType.INFORMATION, title: 'hours', data: String(hours) },
-    { type: StatisticType.INFORMATION, title: 'artists', data: String(stats.totals.distinctArtists) },
-    { type: StatisticType.INFORMATION, title: 'albums', data: String(stats.totals.distinctReleases) },
-    { type: StatisticType.INFORMATION, title: 'songs', data: String(stats.totals.distinctTracks) },
+    { type: StatisticType.INFORMATION, title: 'artists', data: String(stats.artists) },
+    { type: StatisticType.INFORMATION, title: 'albums', data: String(stats.releases) },
+    { type: StatisticType.INFORMATION, title: 'songs', data: String(stats.tracks) },
   ];
 }
 
@@ -53,10 +53,10 @@ function Dashboard({ recentLimit }: { recentLimit?: number }) {
       setLoading(true);
       setError(null);
       try {
-        // Listening statistics are listener-scoped; the catalog lists are the
-        // only "recent" order the native contract currently offers.
+        // The cards are instance-wide facts; the catalog lists supply only the
+        // recent sections.
         const [statsResult, artistsPage, releasesPage, playlistsPage] = await Promise.all([
-          melodeeApi.listeningStats({ limit: 5 }, signal).catch(() => null),
+          melodeeApi.catalogStats(signal).catch(() => null),
           melodeeApi.artists({ limit }, signal),
           melodeeApi.releases({ limit }, signal),
           melodeeApi.playlists({ limit: 10 }, signal),

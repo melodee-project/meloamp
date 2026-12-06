@@ -96,6 +96,9 @@ as tested compatibility utilities; application screens do not use them.
   evaluation cursor before playback or export. Smart Playlists are native
   dynamic playlists with an MQL query.
 - Analytics reads timestamp ranges and millisecond totals from `/stats/listening`.
+  The dashboard reads `/stats/catalog` for the instance-wide card totals: active
+  Artists, Releases and Tracks, the sum of preferred durations, and the count of
+  qualified live plays across every account.
 - Shares use native target kinds, expiry days and revocation. Share tokens are
   shown only at creation, are never persisted, and cannot be reconstructed from
   inventory rows. The copied link is the server's headless public-share API

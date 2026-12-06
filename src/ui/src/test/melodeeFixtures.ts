@@ -13,6 +13,7 @@ import type {
   WireArtistDetail,
   WireAuthCapabilities,
   WireCapabilities,
+  WireCatalogStats,
   WireListeningStats,
   WireRelease,
   WireReleaseDetail,
@@ -237,4 +238,12 @@ export const MOCK_LISTENING_STATS: WireListeningStats = {
   topReleases: [],
   topTracks: [],
   totals: { plays: 42, playedMillis: 7_200_000, distinctArtists: 3, distinctReleases: 2, distinctTracks: 10 },
+};
+
+export const MOCK_CATALOG_STATS: WireCatalogStats = {
+  plays: 42,
+  artists: 135,
+  releases: 78,
+  tracks: 732,
+  totalDurationMs: 189_460_463,
 };

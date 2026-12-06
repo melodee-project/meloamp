@@ -68,6 +68,8 @@ export const MELODEE_ROUTES = {
   history: () => '/history',
   recent: () => '/history/recent',
   listeningStats: () => '/stats/listening',
+  /** Instance-wide catalog totals and the qualified play count. */
+  catalogStats: () => '/stats/catalog',
 
   // Playlists (static, dynamic MQL and concert).
   playlists: () => '/playlists',

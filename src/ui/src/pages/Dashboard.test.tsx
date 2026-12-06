@@ -26,6 +26,40 @@ describe('Dashboard', () => {
     expect(testUtils.screen.queryByText('Something went wrong')).toBeNull();
   });
 
+  test('shows instance-wide catalog and play totals in the stat cards', async () => {
+    const artists = Array.from({ length: 7 }, (_, index) => ({ id: `artist-${index}`, name: `Artist ${index}` }));
+    const releases = Array.from({ length: 4 }, (_, index) => ({
+      id: `release-${index}`,
+      title: `Album ${index}`,
+      kind: 'album',
+      classification: 'album',
+      originalYear: 2024,
+      revision: 1,
+      mainArtist: { id: 'artist-0', name: 'Artist 0' },
+    }));
+    setupRelayFetchMock({
+      'GET /artists': () => relayJson(200, { items: artists, nextCursor: null }),
+      'GET /releases': () => relayJson(200, { items: releases, nextCursor: null }),
+      'GET /stats/catalog': () =>
+        relayJson(200, {
+          plays: 42,
+          artists: 7,
+          releases: 4,
+          tracks: 3,
+          totalDurationMs: 7_400_000,
+        }),
+    });
+
+    renderDashboard();
+
+    expect(await testUtils.screen.findByText('Recent Artists')).toBeInTheDocument();
+    expect(testUtils.screen.getByText('42')).toBeInTheDocument(); // Plays
+    expect(testUtils.screen.getByText('2.1')).toBeInTheDocument(); // 7.4M ms in the catalog
+    expect(testUtils.screen.getByText('7')).toBeInTheDocument(); // Artists
+    expect(testUtils.screen.getByText('4')).toBeInTheDocument(); // Albums
+    expect(testUtils.screen.getByText('3')).toBeInTheDocument(); // Songs
+  });
+
   test('surfaces catalog failures instead of rendering an empty page', async () => {
     setupRelayFetchMock({
       'GET /artists': () => relayJson(500, { error: { code: 'internal', message: 'Server Error' } }),

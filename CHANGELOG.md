@@ -25,6 +25,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   pages are tracked in `src/ui/src/melodee/README.md`.
 
 ### Fixed
+- **Dashboard cards show instance-wide totals again.** The five cards read the
+  new `GET /stats/catalog`: active Artists, Releases and Tracks, the sum of
+  known preferred durations, and the number of qualified plays recorded across
+  every account. They previously showed the signed-in listener's 30-day
+  distinct-play counts, so a fresh account saw zeros even though the catalog
+  had content.
+- **Completed listens are recorded as plays.** The player used to report an
+  in-progress listen as an `unknown` completion as soon as it passed the play
+  policy; the server stores that as unknown coverage that never counts, and the
+  occurrence was marked reported, suppressing the real `completed` event. The
+  player now reports when the track ends or the listen is interrupted.
 - Cached artwork no longer becomes a 502 Bad Gateway error when Melodee answers
   `304 Not Modified`. The desktop relay preserves cache validation responses and
   their validators while continuing to refuse redirects.

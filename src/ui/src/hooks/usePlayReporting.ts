@@ -6,8 +6,6 @@ import { getCapabilities } from '../melodee/server';
 import { debugError, debugLog, isDebugEnabled } from '../debug';
 import { useQueueStore } from '../queueStore';
 
-/** How often a listening listen is examined, in milliseconds. */
-const CHECK_INTERVAL_MS = 2000;
 /** A report that failed is retried twice more before the listen is given up. */
 const MAX_ATTEMPTS = 3;
 const RETRY_BACKOFF_MS = 250;
@@ -53,6 +51,10 @@ const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, 
  *
  * - one event per listen, sent when the listen ends (the track changes, ends, or
  *   the view goes away) rather than speculatively while it is still running;
+ * - the reported completion must be the one the player actually observed: while a
+ *   listen is still running the client cannot claim it was completed, and an
+ *   `unknown` completion is stored as unknown coverage that never counts (and,
+ *   because the occurrence is marked reported, would suppress the real event);
  * - `completed` is decided by the server's advertised play policy, so MeloAmp
  *   and Melodee agree on what counts without duplicating the rule;
  * - a retry reuses the same `eventId`, which is what makes the report idempotent.
@@ -153,22 +155,11 @@ export function usePlayReporting({ audioRef, progressRef }: PlayReportingDeps): 
     [flush],
   );
 
-  // Safety net for a listen whose end is never observed (a crash in the shell,
-  // for example): once the listen clearly qualifies, report it and stop.
+  // Closing the window does not reliably run React's unmount cleanup, so the
+  // page hide is the last chance to report a listen that was already heard.
   useEffect(() => {
-    const interval = setInterval(() => {
-      const entry = occurrence.current;
-      const audio = refs.current.audioRef.current;
-      if (!entry || entry.reported || !audio || audio.paused) return;
-      const durationSeconds = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0;
-      const position = Number.isFinite(audio.currentTime) ? audio.currentTime : refs.current.progressRef.current;
-      if (qualifiesAsPlay(getCapabilities(), position * 1000, durationSeconds * 1000)) {
-        if (isDebugEnabled()) debugLog('PlayReporting', 'listen qualifies; reporting before its end is observed');
-        // `unknown` because the listen is still running: the player cannot claim
-        // it was skipped or completed, and the server's policy still applies.
-        send(entry, 'unknown', position);
-      }
-    }, CHECK_INTERVAL_MS);
-    return () => clearInterval(interval);
-  }, [send]);
+    const onPageHide = () => flush('unloaded');
+    window.addEventListener('pagehide', onPageHide);
+    return () => window.removeEventListener('pagehide', onPageHide);
+  }, [flush]);
 }

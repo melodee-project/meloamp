@@ -223,6 +223,15 @@ export interface WireListeningStats {
   totals: WireListeningTotals;
 }
 
+/** @schema CatalogStats */
+export interface WireCatalogStats {
+  artists: number;
+  plays: number;
+  releases: number;
+  totalDurationMs: number;
+  tracks: number;
+}
+
 /** @schema PlaylistPage */
 export interface WirePlaylistPage {
   items: WirePlaylist[];

@@ -18,6 +18,7 @@ import {
   MOCK_ARTIST_DETAIL,
   MOCK_AUTH_CAPABILITIES,
   MOCK_CAPABILITIES,
+  MOCK_CATALOG_STATS,
   MOCK_DEVICE_CODE,
   MOCK_LISTENING_STATS,
   MOCK_RELEASE_DETAIL,
@@ -108,6 +109,7 @@ export function setupRelayFetchMock(overrides: Record<string, (init?: RequestIni
       });
     }
     if (method === 'GET' && pathname === '/stats/listening') return jsonResponse(200, MOCK_LISTENING_STATS);
+    if (method === 'GET' && pathname === '/stats/catalog') return jsonResponse(200, MOCK_CATALOG_STATS);
     if (method === 'GET' && pathname === '/artists/artist-1') return jsonResponse(200, MOCK_ARTIST_DETAIL);
     if (method === 'GET' && pathname === '/tracks/track-1/listener-state') {
       return jsonResponse(200, { favorite: false, rating: null, disliked: false, pinned: false });

@@ -204,6 +204,7 @@ const OPERATIONS: { route: string; path: string; methods: string[] }[] = [
   { route: 'history', path: MELODEE_ROUTES.history(), methods: ['get'] },
   { route: 'recent', path: MELODEE_ROUTES.recent(), methods: ['get'] },
   { route: 'listeningStats', path: MELODEE_ROUTES.listeningStats(), methods: ['get'] },
+  { route: 'catalogStats', path: MELODEE_ROUTES.catalogStats(), methods: ['get'] },
   { route: 'playlists', path: MELODEE_ROUTES.playlists(), methods: ['get', 'post'] },
   { route: 'playlist', path: MELODEE_ROUTES.playlist('x'), methods: ['get', 'put', 'delete'] },
   { route: 'playlistEntries', path: MELODEE_ROUTES.playlistEntries('x'), methods: ['post'] },
