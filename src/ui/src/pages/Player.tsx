@@ -471,7 +471,7 @@ export default function Player({ sidebarOpen = true }: PlayerProps) {
                 {currentAlbum && (
                   <ButtonBase
                     onClick={() => navigate(`/albums/${currentAlbum.id}`)}
-                    aria-label={t('albumCard.viewAlbum', 'View album')}
+                    aria-label={t('albumCard.viewAlbum', 'View release')}
                     sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', bgcolor: 'background.default', borderRadius: 2, boxShadow: 2, px: 2, py: 1, minWidth: 0, maxWidth: 260, height: 60, '&:hover': { boxShadow: 6 } }}
                   >
                     {currentAlbum.imageUrl && (

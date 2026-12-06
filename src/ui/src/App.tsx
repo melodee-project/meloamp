@@ -13,6 +13,7 @@ import './App.css';
 import Badge from '@mui/material/Badge';
 import UserSettingsPage from './pages/UserSettings';
 import MelodeeGate from './components/MelodeeGate';
+import RandomPlayButton from './components/RandomPlayButton';
 import MelodeeSetupPage from './pages/MelodeeSetupPage';
 import { melodeeApi } from './melodee/api';
 import { isAuthenticated, onSessionChanged } from './melodee/session';
@@ -387,6 +388,7 @@ function AppContent({ settings, onSettingsChange }: AppContentProps) {
                     />
                   )}
                 </Box>
+                <RandomPlayButton />
                 <Tooltip title={t('settings.toggleMode', 'Toggle light/dark mode')}>
                   <IconButton
                     color="inherit"

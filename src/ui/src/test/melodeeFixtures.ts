@@ -24,6 +24,7 @@ import type {
   WireSearch,
   WireTrack,
   WireTrackDetail,
+  WireUserStateExport,
 } from '../melodee/wire';
 
 /** A server this client can talk to: native `v1`, bearer accepted. */
@@ -94,7 +95,31 @@ export function seedSignedInSession(expiresInMs = 60_000): void {
 
 /** A track as the contract's base `Track` shape. */
 export function mockTrack(overrides: Partial<WireTrack> = {}): WireTrack {
-  return { id: 'track-1', title: 'Test Song', durationMs: 240_000, favorite: false, ...overrides };
+  return {
+    id: 'track-1',
+    title: 'Test Song',
+    durationMs: 240_000,
+    favorite: false,
+    trackNumber: 1,
+    ...overrides,
+  };
+}
+
+/** A release summary with its published Track totals and favorite state. */
+export function mockRelease(overrides: Partial<WireRelease> = {}): WireRelease {
+  return {
+    id: 'release-1',
+    title: 'Test Album',
+    kind: 'album',
+    classification: 'album',
+    originalYear: 2024,
+    revision: 1,
+    mainArtist: { id: 'artist-1', name: 'Test Artist' },
+    favorite: false,
+    trackCount: 2,
+    totalDurationMs: 380_000,
+    ...overrides,
+  };
 }
 
 /** A track detail; credits and memberships carry artist and album. */
@@ -173,40 +198,44 @@ export const MOCK_ARTISTS: WireArtist[] = [
 ];
 
 export const MOCK_RELEASES: WireRelease[] = [
-  {
-    id: 'release-1',
-    title: 'Album One',
-    kind: 'album',
-    classification: 'album',
-    originalYear: 2024,
-    revision: 1,
-    mainArtist: { id: 'artist-1', name: 'Artist One' },
-  },
-  {
+  mockRelease({ id: 'release-1', title: 'Album One', mainArtist: { id: 'artist-1', name: 'Artist One' } }),
+  mockRelease({
     id: 'release-2',
     title: 'Album Two',
-    kind: 'album',
-    classification: 'album',
     originalYear: 2023,
-    revision: 1,
     mainArtist: { id: 'artist-2', name: 'Artist Two' },
-  },
+    favorite: true,
+    trackCount: 3,
+    totalDurationMs: 560_000,
+  }),
 ];
 
 /** A release detail with two memberships, for the album play action. */
 export const MOCK_RELEASE_DETAIL: WireReleaseDetail = {
   ...MOCK_RELEASES[0]!,
   tracks: [
-    { id: 'membership-1', discNumber: 1, isAddition: false, position: 1, track: { id: 'track-1', title: 'Song One' } },
-    { id: 'membership-2', discNumber: 1, isAddition: false, position: 2, track: { id: 'track-2', title: 'Song Two' } },
+    {
+      id: 'membership-1',
+      discNumber: 1,
+      isAddition: false,
+      position: 1,
+      track: { id: 'track-1', title: 'Song One', durationMs: 180_000 },
+    },
+    {
+      id: 'membership-2',
+      discNumber: 1,
+      isAddition: false,
+      position: 2,
+      track: { id: 'track-2', title: 'Song Two', durationMs: 200_000 },
+    },
   ],
   listenerState: { favorite: false, rating: null, disliked: false, pinned: false },
 };
 
 /** Bare track rows for the songs page. */
 export const MOCK_TRACKS = [
-  { id: 'track-1', title: 'Song One', durationMs: 180_000, favorite: false },
-  { id: 'track-2', title: 'Song Two', durationMs: 200_000, favorite: true },
+  { id: 'track-1', title: 'Song One', durationMs: 180_000, favorite: false, trackNumber: 1 },
+  { id: 'track-2', title: 'Song Two', durationMs: 200_000, favorite: true, trackNumber: 2 },
 ];
 
 /** Artist detail with one release, for the artist page. */
@@ -246,4 +275,39 @@ export const MOCK_CATALOG_STATS: WireCatalogStats = {
   releases: 78,
   tracks: 732,
   totalDurationMs: 189_460_463,
+};
+
+/** The account's portable state, used by My Library and the Dashboard pins. */
+export const MOCK_USER_STATE: WireUserStateExport = {
+  digest: 'a'.repeat(64),
+  document: {
+    schema: 'melodee-user-state/1',
+    source: { namespace: 'melodee', instance: 'test', exportedAtMillis: 1_700_000_000_000 },
+    favorites: [
+      { track: { trackId: 'track-1', title: 'Song One', durationMs: 180_000 } },
+      { track: { trackId: 'track-2', title: 'Song Two', durationMs: 200_000 } },
+    ],
+    ratings: [{ track: { trackId: 'track-1', title: 'Song One' }, rating: 4 }],
+    dislikes: [],
+    artistFavorites: [{ artist: { artistId: 'artist-1', name: 'Artist One' } }],
+    artistRatings: [{ artist: { artistId: 'artist-1', name: 'Artist One' }, rating: 5 }],
+    releaseFavorites: [{ release: { releaseId: 'release-1', title: 'Album One', artist: 'Artist One' } }],
+    releaseRatings: [{ release: { releaseId: 'release-1', title: 'Album One', artist: 'Artist One' }, rating: 4 }],
+    artistDislikes: [{ artist: { artistId: 'artist-9', name: 'Disliked Artist' } }],
+    releaseDislikes: [{ release: { releaseId: 'release-9', title: 'Disliked Album', artist: 'Disliked Artist' } }],
+    trackPins: [{ track: { trackId: 'track-2', title: 'Song Two' } }],
+    artistPins: [
+      { artist: { artistId: 'artist-1', name: 'Artist One' }, sortOrder: 0 },
+      { artist: { artistId: 'artist-2', name: 'Artist Two' }, sortOrder: 1 },
+    ],
+    releasePins: [
+      { release: { releaseId: 'release-2', title: 'Album Two', artist: 'Artist Two' }, sortOrder: 0 },
+    ],
+    history: { events: [], summaries: [] },
+    playlists: [
+      { id: 'playlist-1', title: 'Test Playlist', kind: 'static' },
+      { id: 'playlist-2', title: 'Another Playlist', kind: 'static' },
+    ],
+    preferences: { autoplayEnabled: true, preferLossless: false, scrobbleEnabled: true, excludedGenres: [] },
+  },
 };

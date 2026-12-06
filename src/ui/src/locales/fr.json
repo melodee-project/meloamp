@@ -1,7 +1,7 @@
 {
   "dashboard": {
     "recentArtists": "Artistes récents",
-    "recentAlbums": "Albums récents",
+    "recentAlbums": "Sorties récents",
     "yourPlaylists": "Vos playlists"
   },
   "common": {
@@ -32,9 +32,9 @@
   "nav": {
     "dashboard": "Tableau de bord",
     "artists": "Artistes",
-    "albums": "Albums",
+    "albums": "Sorties",
     "playlists": "Playlists",
-    "songs": "Chansons",
+    "songs": "Titres",
     "queue": "File d'attente",
     "settings": "Paramètres",
     "profile": "Profil",
@@ -52,7 +52,7 @@
     "now": "Maintenant"
   },
   "songCard": {
-    "unknownAlbum": "Album inconnu",
+    "unknownAlbum": "Sortie inconnu",
     "unknownArtist": "Artiste inconnu",
     "playNext": "Lire ensuite",
     "favorite": "Favori",
@@ -62,23 +62,23 @@
     "addLast": "Ajouter en dernier dans la file"
   },
   "albumCard": {
-    "songs": "{{count}} chansons"
+    "songs": "{{count}} titres"
   },
   "artistCard": {
-    "albums": "{{count}} albums",
-    "songs": "{{count}} chansons"
+    "albums": "{{count}} sorties",
+    "songs": "{{count}} titres"
   },
   "playlistCard": {
-    "songCount": "{{count}} chansons"
+    "songCount": "{{count}} titres"
   },
   "playlistManager": {
     "title": "Playlists"
   },
   "search": {
-    "placeholder": "Rechercher des artistes, albums, chansons...",
+    "placeholder": "Rechercher des artistes, sorties, titres...",
     "error": "Une erreur s'est produite : {{error}}",
     "addToQueue": "Ajouter à la file d'attente",
-    "song": "Chanson",
+    "song": "Titre",
     "playlist": "Playlist"
   },
   "queue": {
@@ -108,29 +108,29 @@
     "error": "Échec de la connexion. Veuillez vérifier vos identifiants."
   },
   "statistic": {
-    "songsPlayed": "Chansons jouées",
+    "songsPlayed": "Titres jouées",
     "artistsLiked": "Artistes aimés",
-    "albumsLiked": "Albums aimés"
+    "albumsLiked": "Sorties aimés"
   },
   "albumDetail": {
     "artist": "Artiste",
     "releaseYear": "Année de sortie",
-    "tracks": "Chansons",
+    "tracks": "Titres",
     "duration": "Durée",
-    "noTracks": "Aucune chanson trouvée"
+    "noTracks": "Aucune titre trouvée"
   },
   "artistDetail": {
-    "albums": "Albums",
-    "songs": "Chansons"
+    "albums": "Sorties",
+    "songs": "Titres"
   },
   "playlistDetail": {
     "createdBy": "Créé par",
-    "tracks": "Chansons",
+    "tracks": "Titres",
     "playAll": "Tout lire",
     "loadingAll": "Chargement...",
     "edit": "Modifier",
     "delete": "Supprimer",
-    "noSongs": "Aucune chanson dans cette playlist",
+    "noSongs": "Aucune titre dans cette playlist",
     "removeSong": "Retirer de la playlist",
     "loadError": "Échec du chargement de la playlist",
     "saveSuccess": "Playlist enregistrée avec succès",
@@ -139,5 +139,12 @@
     "deleteError": "Échec de la suppression de la playlist",
     "deleteDialogTitle": "Supprimer la playlist",
     "deleteDialogMessage": "Êtes-vous sûr de vouloir supprimer \"{{name}}\" ? Cette action est irréversible."
+  },
+  "random": {
+    "play": "Lire des titres aléatoires",
+    "tooltip": "Lire des titres aléatoires de votre bibliothèque",
+    "started": "Lecture de {{count}} titres aléatoires",
+    "empty": "Aucun titre lisible dans votre bibliothèque.",
+    "error": "Impossible de charger les titres aléatoires."
   }
 }

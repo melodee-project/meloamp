@@ -61,8 +61,20 @@ export default defineConfig({
   build: {
     outDir: 'build',
     sourcemap: false,
-    // MUI + router produce a single large vendor chunk; the warning is noise here.
-    chunkSizeWarningLimit: 1500,
+    rollupOptions: {
+      output: {
+        // Keep each vendor chunk under Vite's default size warning threshold
+        // instead of raising the limit to hide the single-bundle warning.
+        codeSplitting: {
+          groups: [
+            { name: 'vendor-react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 30 },
+            { name: 'vendor-mui', test: /node_modules[\\/](@mui|@emotion)[\\/]/, priority: 20 },
+            { name: 'vendor-i18n', test: /node_modules[\\/](i18next|react-i18next)[\\/]/, priority: 15 },
+            { name: 'vendor', test: /node_modules[\\/]/, priority: 10 },
+          ],
+        },
+      },
+    },
   },
   server: {
     port: 3000,

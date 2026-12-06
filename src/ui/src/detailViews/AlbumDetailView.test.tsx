@@ -5,7 +5,7 @@ import { I18nextProvider } from 'react-i18next';
 import { ThemeProvider, createTheme } from '@mui/material';
 import AlbumDetailView from './AlbumDetailView';
 import { setupApiMock, cleanupApiMock } from '../test/apiMock';
-import { MOCK_RELEASE_DETAIL } from '../test/melodeeFixtures';
+import { MOCK_RELEASE_DETAIL, MOCK_TRACK_DETAIL } from '../test/melodeeFixtures';
 import { relayJson, setupRelayFetchMock } from '../test/relayFetchMock';
 import { testI18n } from '../test/testUtils';
 
@@ -43,11 +43,37 @@ describe('AlbumDetailView', () => {
     expect((await screen.findAllByText('Album One')).length).toBeGreaterThan(0);
   });
 
-  test('displays songs section after loading', async () => {
+  test('displays tracks section with real track durations', async () => {
     renderWithProviders(<AlbumDetailView />, { route: '/albums/release-1' });
     await waitFor(() => {
-      expect(screen.getByText('Songs')).toBeInTheDocument();
+      expect(screen.getByText('Tracks')).toBeInTheDocument();
     });
+    expect(screen.getByText('3:00')).toBeInTheDocument();
+    expect(screen.getByText('3:20')).toBeInTheDocument();
+    expect(screen.queryByText('--:--')).not.toBeInTheDocument();
+  });
+
+  test('resolves missing Track durations from each Track detail', async () => {
+    const release = {
+      ...MOCK_RELEASE_DETAIL,
+      tracks: MOCK_RELEASE_DETAIL.tracks.map((membership) => ({
+        ...membership,
+        track: { id: membership.track.id, title: membership.track.title },
+      })),
+    };
+    setupRelayFetchMock({
+      'GET /releases/release-1': () => relayJson(200, release),
+      'GET /tracks/track-1': () =>
+        relayJson(200, { ...MOCK_TRACK_DETAIL, id: 'track-1', title: 'Song One', durationMs: 180_000 }),
+      'GET /tracks/track-2': () =>
+        relayJson(200, { ...MOCK_TRACK_DETAIL, id: 'track-2', title: 'Song Two', durationMs: 200_000 }),
+    });
+
+    renderWithProviders(<AlbumDetailView />, { route: '/albums/release-1' });
+
+    expect(await screen.findByText('3:00')).toBeInTheDocument();
+    expect(screen.getByText('3:20')).toBeInTheDocument();
+    expect(screen.queryByText('--:--')).not.toBeInTheDocument();
   });
 
   test('initializes the controls from the nested listenerState without a state request', async () => {

@@ -89,7 +89,7 @@ export default function SongDetailView() {
         setListenerState(state);
       } catch (cause) {
         if (signal.aborted) return;
-        setError(getErrorMessage(cause, t('songDetail.loadError', 'Failed to load song.')));
+        setError(getErrorMessage(cause, t('songDetail.loadError', 'Failed to load track.')));
       } finally {
         if (!signal.aborted) setLoading(false);
       }
@@ -167,7 +167,7 @@ export default function SongDetailView() {
 
             {albumId && (
               <Box sx={{ mb: 2 }}>
-                <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 1 }}>{t('songDetail.album', 'Album')}</Typography>
+                <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 1 }}>{t('songDetail.album', 'Release')}</Typography>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, cursor: 'pointer' }} onClick={() => navigate(`/albums/${albumId}`)}>
                   <Box>
                     <Typography variant="body1" sx={{ color: 'primary.main', fontWeight: 600 }}>

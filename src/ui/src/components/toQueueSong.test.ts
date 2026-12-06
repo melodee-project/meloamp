@@ -32,7 +32,7 @@ describe('toQueueSong', () => {
   test('handles missing album gracefully', () => {
     const apiSong = createMockSong({ album: null as any });
     const result = toQueueSong(apiSong);
-    expect(result.album.name).toBe('Unknown Album');
+    expect(result.album.name).toBe('Unknown Release');
   });
 
   test('derives the reference from the id when the row carries no stream URL', () => {

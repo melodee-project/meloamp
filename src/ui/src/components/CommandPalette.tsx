@@ -351,7 +351,7 @@ export function useDefaultCommands(options: {
     {
       id: 'nav-albums',
       title: t('nav.albums'),
-      description: t('commandPalette.browseAlbums', 'Browse albums'),
+      description: t('commandPalette.browseAlbums', 'Browse releases'),
       icon: <Album />,
       category: 'navigation' as const,
       action: () => navigate('/albums'),
@@ -359,7 +359,7 @@ export function useDefaultCommands(options: {
     {
       id: 'nav-songs',
       title: t('nav.songs'),
-      description: t('commandPalette.browseSongs', 'Browse songs'),
+      description: t('commandPalette.browseSongs', 'Browse tracks'),
       icon: <MusicNote />,
       category: 'navigation' as const,
       action: () => navigate('/songs'),

@@ -6,7 +6,7 @@
  * The list is cursor-paged, so pages accumulate behind Load more.
  */
 
-import React, { useCallback } from 'react';
+import React, { useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Box,
@@ -34,6 +34,7 @@ import { catalogArtworkUrl } from '../melodee/http';
 import { songFromCatalog, formatDuration } from '../melodee/catalogView';
 import type { WireHistoryEvent } from '../melodee/wire';
 import { useQueueStore } from '../queueStore';
+import { PLAY_REPORTED_EVENT, whenPlayReportsSettled } from '../hooks/usePlayReporting';
 
 export default function HistoryPage() {
   const { t, i18n } = useTranslation();
@@ -42,6 +43,9 @@ export default function HistoryPage() {
 
   const load = useCallback(
     async (params: { limit: number; cursor?: string }, signal: AbortSignal) => {
+      // A just-finished listen is POSTed asynchronously. Read history only after
+      // that write has settled so the new row is not missed by a race.
+      await whenPlayReportsSettled();
       const page = await melodeeApi.history({ limit: params.limit, cursor: params.cursor }, signal);
       return { items: page.items, nextCursor: page.nextCursor ?? null };
     },
@@ -52,6 +56,13 @@ export default function HistoryPage() {
     load,
     pageSize: 50,
   });
+
+  // A listen can complete while this page is open; refresh in place.
+  useEffect(() => {
+    const onReported = () => reload();
+    window.addEventListener(PLAY_REPORTED_EVENT, onReported);
+    return () => window.removeEventListener(PLAY_REPORTED_EVENT, onReported);
+  }, [reload]);
 
   const handlePlayAgain = (event: WireHistoryEvent) => {
     addToQueue(toQueueSong(songFromCatalog({ id: event.trackId, title: event.title, favorite: false })));

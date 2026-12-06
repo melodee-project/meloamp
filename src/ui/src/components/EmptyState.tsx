@@ -1,24 +1,24 @@
 import React from 'react';
 import { Box, Typography, Button } from '@mui/material';
-import { 
-  MusicNote, 
-  Album, 
-  Person, 
-  QueueMusic, 
-  Search, 
+import {
+  MusicNote,
+  Album,
+  Person,
+  QueueMusic,
+  Search,
   PlaylistPlay,
   Favorite,
   Category
 } from '@mui/icons-material';
 import { useTranslation } from 'react-i18next';
 
-export type EmptyStateType = 
-  | 'songs' 
-  | 'albums' 
-  | 'artists' 
-  | 'playlists' 
-  | 'queue' 
-  | 'search' 
+export type EmptyStateType =
+  | 'songs'
+  | 'albums'
+  | 'artists'
+  | 'playlists'
+  | 'queue'
+  | 'search'
   | 'favorites'
   | 'genres'
   | 'generic';
@@ -54,7 +54,7 @@ const iconMap: Record<EmptyStateType, React.ReactNode> = {
 /**
  * Standard empty state component for consistent empty UX across the app.
  */
-export default function EmptyState({ 
+export default function EmptyState({
   type = 'generic',
   title,
   description,
@@ -65,41 +65,41 @@ export default function EmptyState({
 
   // Default messages based on type
   const defaultMessages: Record<EmptyStateType, { title: string; description: string }> = {
-    songs: { 
-      title: t('empty.noSongs', 'No songs found'), 
-      description: t('empty.noSongsDesc', 'There are no songs to display.') 
+    songs: {
+      title: t('empty.noSongs', 'No tracks found'),
+      description: t('empty.noSongsDesc', 'There are no tracks to display.')
     },
-    albums: { 
-      title: t('empty.noAlbums', 'No albums found'), 
-      description: t('empty.noAlbumsDesc', 'There are no albums to display.') 
+    albums: {
+      title: t('empty.noAlbums', 'No releases found'),
+      description: t('empty.noAlbumsDesc', 'There are no releases to display.')
     },
-    artists: { 
-      title: t('empty.noArtists', 'No artists found'), 
-      description: t('empty.noArtistsDesc', 'There are no artists to display.') 
+    artists: {
+      title: t('empty.noArtists', 'No artists found'),
+      description: t('empty.noArtistsDesc', 'There are no artists to display.')
     },
-    playlists: { 
-      title: t('empty.noPlaylists', 'No playlists found'), 
-      description: t('empty.noPlaylistsDesc', 'Create a playlist to get started.') 
+    playlists: {
+      title: t('empty.noPlaylists', 'No playlists found'),
+      description: t('empty.noPlaylistsDesc', 'Create a playlist to get started.')
     },
-    queue: { 
-      title: t('empty.noQueue', 'Queue is empty'), 
-      description: t('empty.noQueueDesc', 'Add songs to the queue to start playing.') 
+    queue: {
+      title: t('empty.noQueue', 'Queue is empty'),
+      description: t('empty.noQueueDesc', 'Add tracks to the queue to start playing.')
     },
-    search: { 
-      title: t('empty.noResults', 'No results found'), 
-      description: t('empty.noResultsDesc', 'Try a different search term.') 
+    search: {
+      title: t('empty.noResults', 'No results found'),
+      description: t('empty.noResultsDesc', 'Try a different search term.')
     },
-    favorites: { 
-      title: t('empty.noFavorites', 'No favorites yet'), 
-      description: t('empty.noFavoritesDesc', 'Click the heart icon on songs to add them here.') 
+    favorites: {
+      title: t('empty.noFavorites', 'No favorites yet'),
+      description: t('empty.noFavoritesDesc', 'Click the heart icon on tracks to add them here.')
     },
-    genres: { 
-      title: t('empty.noGenres', 'No genres found'), 
-      description: t('empty.noGenresDesc', 'Genre browsing requires server support.') 
+    genres: {
+      title: t('empty.noGenres', 'No genres found'),
+      description: t('empty.noGenresDesc', 'Genre browsing requires server support.')
     },
-    generic: { 
-      title: t('empty.noContent', 'Nothing here'), 
-      description: t('empty.noContentDesc', 'There is no content to display.') 
+    generic: {
+      title: t('empty.noContent', 'Nothing here'),
+      description: t('empty.noContentDesc', 'There is no content to display.')
     },
   };
 
@@ -131,8 +131,8 @@ export default function EmptyState({
         {displayDescription}
       </Typography>
       {action && (
-        <Button 
-          variant="contained" 
+        <Button
+          variant="contained"
           onClick={action.onClick}
           sx={{ mt: 3 }}
         >

@@ -107,9 +107,9 @@ export default function Sidebar({ user, isOpen, onToggle, avatarRevision = 0 }: 
       label: t('sidebar.browse', 'Browse'),
       items: [
         { label: t('nav.dashboard', 'Dashboard'), path: '/', icon: <DashboardIcon /> },
-        { label: t('nav.albums', 'Albums'), path: '/albums', icon: <AlbumIcon /> },
+        { label: t('nav.albums', 'Releases'), path: '/albums', icon: <AlbumIcon /> },
         { label: t('nav.artists', 'Artists'), path: '/artists', icon: <ArtistIcon /> },
-        { label: t('nav.songs', 'Songs'), path: '/songs', icon: <SongIcon /> },
+        { label: t('nav.songs', 'Tracks'), path: '/songs', icon: <SongIcon /> },
         { label: t('nav.genres', 'Genres'), path: '/genres', icon: <GenreIcon /> },
       ],
     },

@@ -1,7 +1,7 @@
 {
   "dashboard": {
     "recentArtists": "Недавно прослушанные исполнители",
-    "recentAlbums": "Недавно прослушанные альбомы",
+    "recentAlbums": "Недавно прослушанные релизы",
     "yourPlaylists": "Ваши плейлисты"
   },
   "common": {
@@ -32,9 +32,9 @@
   "nav": {
     "dashboard": "Панель",
     "artists": "Исполнители",
-    "albums": "Альбомы",
+    "albums": "Релизы",
     "playlists": "Плейлисты",
-    "songs": "Песни",
+    "songs": "Треки",
     "queue": "Очередь",
     "settings": "Настройки",
     "profile": "Профиль",
@@ -52,7 +52,7 @@
     "now": "Сейчас"
   },
   "songCard": {
-    "unknownAlbum": "Неизвестный альбом",
+    "unknownAlbum": "Неизвестный релиз",
     "unknownArtist": "Неизвестный исполнитель",
     "playNext": "Играть следующим",
     "favorite": "Избранное",
@@ -62,23 +62,23 @@
     "addLast": "Добавить последним в очередь"
   },
   "albumCard": {
-    "songs": "{{count}} песен"
+    "songs": "{{count}} треков"
   },
   "artistCard": {
-    "albums": "{{count}} альбомов",
-    "songs": "{{count}} песен"
+    "albums": "{{count}} релизов",
+    "songs": "{{count}} треков"
   },
   "playlistCard": {
-    "songCount": "{{count}} песен"
+    "songCount": "{{count}} треков"
   },
   "playlistManager": {
     "title": "Плейлисты"
   },
   "search": {
-    "placeholder": "Поиск исполнителей, альбомов, песен...",
+    "placeholder": "Поиск исполнителей, релизов, треков...",
     "error": "Произошла ошибка: {{error}}",
     "addToQueue": "Добавить в очередь",
-    "song": "Песня",
+    "song": "Трек",
     "playlist": "Плейлист"
   },
   "queue": {
@@ -108,29 +108,29 @@
     "error": "Ошибка входа. Пожалуйста, проверьте свои учетные данные."
   },
   "statistic": {
-    "songsPlayed": "Прослушано песен",
+    "songsPlayed": "Прослушано треков",
     "artistsLiked": "Любимые исполнители",
-    "albumsLiked": "Любимые альбомы"
+    "albumsLiked": "Любимые релизы"
   },
   "albumDetail": {
     "artist": "Исполнитель",
     "releaseYear": "Год выпуска",
-    "tracks": "Песни",
+    "tracks": "Треки",
     "duration": "Длительность",
-    "noTracks": "Песни не найдены"
+    "noTracks": "Треки не найдены"
   },
   "artistDetail": {
-    "albums": "Альбомы",
-    "songs": "Песни"
+    "albums": "Релизы",
+    "songs": "Треки"
   },
   "playlistDetail": {
     "createdBy": "Создано",
-    "tracks": "Песни",
+    "tracks": "Треки",
     "playAll": "Играть все",
     "loadingAll": "Загрузка...",
     "edit": "Редактировать",
     "delete": "Удалить",
-    "noSongs": "В этом плейлисте нет песен",
+    "noSongs": "В этом плейлисте нет треков",
     "removeSong": "Удалить из плейлиста",
     "loadError": "Не удалось загрузить плейлист",
     "saveSuccess": "Плейлист успешно сохранен",
@@ -139,5 +139,12 @@
     "deleteError": "Не удалось удалить плейлист",
     "deleteDialogTitle": "Удалить плейлист",
     "deleteDialogMessage": "Вы уверены, что хотите удалить \"{{name}}\"? Это действие нельзя отменить."
+  },
+  "random": {
+    "play": "Случайное воспроизведение",
+    "tooltip": "Воспроизвести случайные треки из вашей библиотеки",
+    "started": "Воспроизведение {{count}} случайных треков",
+    "empty": "В вашей библиотеке нет доступных для воспроизведения треков.",
+    "error": "Не удалось загрузить случайные треки."
   }
 }

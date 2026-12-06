@@ -194,7 +194,9 @@ const SongCardComponent = function SongCard({ song, maxWidth = 345, displaySongN
           </Box>
         </Typography>
         <Typography variant="caption" color="text.secondary">
-          {song.durationFormatted} | #{song.songNumber}
+          {[song.durationFormatted, song.songNumber > 0 ? `#${song.songNumber}` : '']
+            .filter(Boolean)
+            .join(' | ') || '—'}
         </Typography>
         <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
           <Tooltip title={t('songCard.playNext')}>

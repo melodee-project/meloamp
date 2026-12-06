@@ -1,7 +1,7 @@
 {
   "dashboard": {
     "recentArtists": "最近收听的艺术家",
-    "recentAlbums": "最近收听的专辑",
+    "recentAlbums": "最近收听的发行",
     "yourPlaylists": "你的播放列表"
   },
   "common": {
@@ -32,9 +32,9 @@
   "nav": {
     "dashboard": "仪表板",
     "artists": "艺术家",
-    "albums": "专辑",
+    "albums": "发行",
     "playlists": "播放列表",
-    "songs": "歌曲",
+    "songs": "曲目",
     "queue": "队列",
     "settings": "设置",
     "profile": "个人资料",
@@ -52,7 +52,7 @@
     "now": "现在"
   },
   "songCard": {
-    "unknownAlbum": "未知专辑",
+    "unknownAlbum": "未知发行",
     "unknownArtist": "未知艺术家",
     "playNext": "下一个播放",
     "favorite": "收藏",
@@ -62,23 +62,23 @@
     "addLast": "最后添加到队列"
   },
   "albumCard": {
-    "songs": "{{count}} 首歌曲"
+    "songs": "{{count}} 首曲目"
   },
   "artistCard": {
-    "albums": "{{count}} 张专辑",
-    "songs": "{{count}} 首歌曲"
+    "albums": "{{count}} 张发行",
+    "songs": "{{count}} 首曲目"
   },
   "playlistCard": {
-    "songCount": "{{count}} 首歌曲"
+    "songCount": "{{count}} 首曲目"
   },
   "playlistManager": {
     "title": "播放列表"
   },
   "search": {
-    "placeholder": "搜索艺术家、专辑、歌曲...",
+    "placeholder": "搜索艺术家、发行、曲目...",
     "error": "发生错误: {{error}}",
     "addToQueue": "添加到队列",
-    "song": "歌曲",
+    "song": "曲目",
     "playlist": "播放列表"
   },
   "queue": {
@@ -108,29 +108,29 @@
     "error": "登录失败。请检查您的凭据。"
   },
   "statistic": {
-    "songsPlayed": "已播放歌曲数",
+    "songsPlayed": "已播放曲目数",
     "artistsLiked": "喜欢的艺术家",
-    "albumsLiked": "喜欢的专辑"
+    "albumsLiked": "喜欢的发行"
   },
   "albumDetail": {
     "artist": "艺术家",
     "releaseYear": "发行年份",
-    "tracks": "歌曲",
+    "tracks": "曲目",
     "duration": "时长",
-    "noTracks": "未找到歌曲"
+    "noTracks": "未找到曲目"
   },
   "artistDetail": {
-    "albums": "专辑",
-    "songs": "歌曲"
+    "albums": "发行",
+    "songs": "曲目"
   },
   "playlistDetail": {
     "createdBy": "创建者",
-    "tracks": "歌曲",
+    "tracks": "曲目",
     "playAll": "全部播放",
     "loadingAll": "加载中...",
     "edit": "编辑",
     "delete": "删除",
-    "noSongs": "此播放列表中没有歌曲",
+    "noSongs": "此播放列表中没有曲目",
     "removeSong": "从播放列表中移除",
     "loadError": "加载播放列表失败",
     "saveSuccess": "播放列表保存成功",
@@ -139,5 +139,12 @@
     "deleteError": "删除播放列表失败",
     "deleteDialogTitle": "删除播放列表",
     "deleteDialogMessage": "确定要删除\"{{name}}\"吗？此操作无法撤销。"
+  },
+  "random": {
+    "play": "随机播放",
+    "tooltip": "从您的曲库中随机播放曲目",
+    "started": "正在随机播放 {{count}} 首曲目",
+    "empty": "曲库中没有可播放的曲目。",
+    "error": "无法加载随机曲目。"
   }
 }

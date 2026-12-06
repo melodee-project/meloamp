@@ -25,6 +25,7 @@ import {
   MOCK_RELEASES,
   MOCK_TRACKS,
   MOCK_TRACK_DETAIL,
+  MOCK_USER_STATE,
   mockPage,
   mockPlaylist,
 } from './melodeeFixtures';
@@ -98,6 +99,7 @@ export function setupRelayFetchMock(overrides: Record<string, (init?: RequestIni
     if (method === 'GET' && pathname === '/artists') return jsonResponse(200, mockPage(MOCK_ARTISTS));
     if (method === 'GET' && pathname === '/releases') return jsonResponse(200, mockPage(MOCK_RELEASES));
     if (method === 'GET' && pathname === '/tracks') return jsonResponse(200, mockPage(MOCK_TRACKS));
+    if (method === 'GET' && pathname === '/tracks/random') return jsonResponse(200, mockPage(MOCK_TRACKS));
     if (method === 'GET' && pathname === '/playlists') return jsonResponse(200, { items: [], nextCursor: null });
     if (method === 'GET' && pathname === '/playlists/playlist-1') return jsonResponse(200, { ...mockPlaylist({ title: 'My Favorites', entryCount: 1 }), entries: [{ id: 'entry-1', trackId: 'track-1', title: 'Song One', available: true, position: 1 }] });
     if (method === 'GET' && pathname === '/history') return jsonResponse(200, { items: [], nextCursor: null });
@@ -110,6 +112,7 @@ export function setupRelayFetchMock(overrides: Record<string, (init?: RequestIni
     }
     if (method === 'GET' && pathname === '/stats/listening') return jsonResponse(200, MOCK_LISTENING_STATS);
     if (method === 'GET' && pathname === '/stats/catalog') return jsonResponse(200, MOCK_CATALOG_STATS);
+    if (method === 'GET' && pathname === '/user-state/export') return jsonResponse(200, MOCK_USER_STATE);
     if (method === 'GET' && pathname === '/artists/artist-1') return jsonResponse(200, MOCK_ARTIST_DETAIL);
     if (method === 'GET' && pathname === '/tracks/track-1/listener-state') {
       return jsonResponse(200, { favorite: false, rating: null, disliked: false, pinned: false });

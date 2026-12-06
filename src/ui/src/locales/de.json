@@ -1,7 +1,7 @@
 {
   "dashboard": {
     "recentArtists": "Kürzlich gehörte Künstler",
-    "recentAlbums": "Kürzlich gehörte Alben",
+    "recentAlbums": "Kürzlich gehörte Veröffentlichungen",
     "yourPlaylists": "Deine Playlists"
   },
   "common": {
@@ -31,9 +31,9 @@
   "nav": {
     "dashboard": "Dashboard",
     "artists": "Künstler",
-    "albums": "Alben",
+    "albums": "Veröffentlichungen",
     "playlists": "Playlists",
-    "songs": "Lieder",
+    "songs": "Tracks",
     "queue": "Warteschlange",
     "settings": "Einstellungen",
     "profile": "Profil",
@@ -51,7 +51,7 @@
     "now": "Jetzt"
   },
   "songCard": {
-    "unknownAlbum": "Unbekanntes Album",
+    "unknownAlbum": "Unbekanntes Veröffentlichung",
     "unknownArtist": "Unbekannter Künstler",
     "playNext": "Als nächstes abspielen",
     "favorite": "Favorit",
@@ -61,23 +61,23 @@
     "addLast": "Als letztes in die Warteschlange"
   },
   "albumCard": {
-    "songs": "{{count}} Lieder"
+    "songs": "{{count}} Tracks"
   },
   "artistCard": {
-    "albums": "{{count}} Alben",
-    "songs": "{{count}} Lieder"
+    "albums": "{{count}} Veröffentlichungen",
+    "songs": "{{count}} Tracks"
   },
   "playlistCard": {
-    "songCount": "{{count}} Lieder"
+    "songCount": "{{count}} Tracks"
   },
   "playlistManager": {
     "title": "Playlists"
   },
   "search": {
-    "placeholder": "Künstler, Alben, Lieder suchen...",
+    "placeholder": "Künstler, Veröffentlichungen, Tracks suchen...",
     "error": "Ein Fehler ist aufgetreten: {{error}}",
     "addToQueue": "Zur Warteschlange hinzufügen",
-    "song": "Lied",
+    "song": "Track",
     "playlist": "Playlist"
   },
   "queue": {
@@ -107,29 +107,29 @@
     "error": "Anmeldung fehlgeschlagen. Bitte überprüfe deine Zugangsdaten."
   },
   "statistic": {
-    "songsPlayed": "Gespielte Lieder",
+    "songsPlayed": "Gespielte Tracks",
     "artistsLiked": "Beliebte Künstler",
-    "albumsLiked": "Beliebte Alben"
+    "albumsLiked": "Beliebte Veröffentlichungen"
   },
   "albumDetail": {
     "artist": "Künstler",
     "releaseYear": "Erscheinungsjahr",
-    "tracks": "Lieder",
+    "tracks": "Tracks",
     "duration": "Dauer",
-    "noTracks": "Keine Lieder gefunden"
+    "noTracks": "Keine Tracks gefunden"
   },
   "artistDetail": {
-    "albums": "Alben",
-    "songs": "Lieder"
+    "albums": "Veröffentlichungen",
+    "songs": "Tracks"
   },
   "playlistDetail": {
     "createdBy": "Erstellt von",
-    "tracks": "Lieder",
+    "tracks": "Tracks",
     "playAll": "Alle abspielen",
     "loadingAll": "Laden...",
     "edit": "Bearbeiten",
     "delete": "Löschen",
-    "noSongs": "Keine Lieder in dieser Playlist",
+    "noSongs": "Keine Tracks in dieser Playlist",
     "removeSong": "Aus Playlist entfernen",
     "loadError": "Playlist konnte nicht geladen werden",
     "saveSuccess": "Playlist erfolgreich gespeichert",
@@ -138,5 +138,12 @@
     "deleteError": "Playlist konnte nicht gelöscht werden",
     "deleteDialogTitle": "Playlist löschen",
     "deleteDialogMessage": "Möchtest du \"{{name}}\" wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden."
+  },
+  "random": {
+    "play": "Zufällige Titel abspielen",
+    "tooltip": "Zufällige Titel aus deiner Bibliothek abspielen",
+    "started": "{{count}} zufällige Titel werden abgespielt",
+    "empty": "Keine abspielbaren Titel in deiner Bibliothek.",
+    "error": "Zufällige Titel konnten nicht geladen werden."
   }
 }

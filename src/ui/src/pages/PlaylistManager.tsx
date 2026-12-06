@@ -306,7 +306,7 @@ export default function PlaylistManager() {
         <DialogTitle>{t('playlist.importM3U')}</DialogTitle>
         <DialogContent>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            {t('playlist.importDescription', 'Select an M3U file to import. Songs will be matched by title and artist.')}
+            {t('playlist.importDescription', 'Select an M3U file to import. Tracks will be matched by title and artist.')}
           </Typography>
           <input
             type="file"

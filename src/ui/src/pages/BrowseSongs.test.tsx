@@ -4,6 +4,7 @@ import { ThemeProvider, createTheme } from '@mui/material';
 import { I18nextProvider } from 'react-i18next';
 import { MemoryRouter } from 'react-router-dom';
 import BrowseSongs from '../pages/BrowseSongs';
+import { relayJson, setupRelayFetchMock } from '../test/relayFetchMock';
 import { setupApiMock, cleanupApiMock } from '../test/apiMock';
 import * as testUtils from '../test/testUtils';
 
@@ -33,12 +34,32 @@ describe('BrowseSongs', () => {
   test('renders page title', async () => {
     renderWithProviders(<BrowseSongs />);
     await testUtils.waitFor(() => {
-      expect(screen.getByText('Songs')).toBeInTheDocument();
+      expect(screen.getByText('Tracks')).toBeInTheDocument();
     });
   });
 
-  test('renders song list', async () => {
+  test('renders the Track list', async () => {
     renderWithProviders(<BrowseSongs />);
     expect(await screen.findByText('Song One')).toBeInTheDocument();
+  });
+
+  test('shows the real track number rather than #0', async () => {
+    renderWithProviders(<BrowseSongs />);
+    expect(await screen.findByText('3:00 | #1')).toBeInTheDocument();
+    expect(screen.getByText('3:20 | #2')).toBeInTheDocument();
+    expect(screen.queryByText(/#0\b/)).not.toBeInTheDocument();
+  });
+
+  test('omits the number when a bare Track has no Release position', async () => {
+    setupRelayFetchMock({
+      'GET /tracks': () => relayJson(200, {
+        items: [{ id: 'track-1', title: 'Bare Track', durationMs: 180_000, favorite: false }],
+        nextCursor: null,
+      }),
+    });
+    renderWithProviders(<BrowseSongs />);
+    expect(await screen.findByText('Bare Track')).toBeInTheDocument();
+    expect(screen.queryByText(/#0\b/)).not.toBeInTheDocument();
+    expect(screen.getByText('3:00')).toBeInTheDocument();
   });
 });

@@ -61,6 +61,7 @@ import type {
   WireTrackDetail,
   WireTrackPage,
   WireTrackPin,
+  WireUserStateExport,
 } from './wire';
 
 /** A URL-encoded query string from defined values only. */
@@ -120,6 +121,23 @@ export const melodeeApi = {
     } = {},
     signal?: AbortSignal,
   ) => melodeeGet<WireTrackPage>(R.tracks() + qs(params), signal),
+
+  /**
+   * Random Tracks eligible for automatic playback.
+   *
+   * Not paged: `items` may hold fewer rows than `limit`, including none, when
+   * the eligible set is small. `excludeDisliked` defaults to true server-side.
+   */
+  randomTracks: (
+    params: {
+      limit?: number;
+      genre?: string;
+      fromYear?: number;
+      toYear?: number;
+      excludeDisliked?: boolean;
+    } = {},
+    signal?: AbortSignal,
+  ) => melodeeGet<WireTrackPage>(R.randomTracks() + qs(params), signal),
 
   track: (trackId: string, signal?: AbortSignal) =>
     melodeeGet<WireTrackDetail>(R.track(trackId), signal),
@@ -215,6 +233,15 @@ export const melodeeApi = {
 
   /** Instance-wide catalog totals and the qualified play count. */
   catalogStats: (signal?: AbortSignal) => melodeeGet<WireCatalogStats>(R.catalogStats(), signal),
+
+  /**
+   * The account's complete listener state: Track/Artist/Release favorites,
+   * ratings and dislikes, pins, history summaries and owned playlists.
+   *
+   * One payload is what My Library and the Dashboard's Pinned section need,
+   * including facts (Artist/Release dislikes, pins) no list endpoint publishes.
+   */
+  userStateExport: (signal?: AbortSignal) => melodeeGet<WireUserStateExport>(R.userStateExport(), signal),
 
   // ---- playlists ----
 

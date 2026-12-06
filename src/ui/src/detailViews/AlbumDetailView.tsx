@@ -62,13 +62,34 @@ export default function AlbumDetailView() {
       try {
         const detail = await melodeeApi.release(id, signal);
         if (signal.aborted) return;
-        setRelease(detail);
-        setAlbum(albumFromCatalog(detail));
+        // A Track reference may omit its duration on servers that predate the
+        // Release summary totals. Resolve only the gaps so the page never shows
+        // a placeholder when the Track detail knows the real length.
+        const missing = detail.tracks.filter((membership) => membership.track.durationMs == null);
+        const resolved = await Promise.all(
+          missing.map(async (membership) => {
+            try {
+              const track = await melodeeApi.track(membership.track.id, signal);
+              return [membership.track.id, track.durationMs ?? null] as const;
+            } catch {
+              return [membership.track.id, null] as const;
+            }
+          }),
+        );
+        if (signal.aborted) return;
+        const durations = new Map(resolved);
+        const tracks = detail.tracks.map((membership) => ({
+          ...membership,
+          track: { ...membership.track, durationMs: membership.track.durationMs ?? durations.get(membership.track.id) ?? null },
+        }));
+        const withDurations = { ...detail, tracks };
+        setRelease(withDurations);
+        setAlbum(albumFromCatalog(withDurations));
         setArtist(artistFromCatalog(detail.mainArtist));
-        setSongs(detail.tracks.map((membership) => songFromMembership(membership, detail)));
+        setSongs(tracks.map((membership) => songFromMembership(membership, withDurations)));
       } catch (cause) {
         if (signal.aborted) return;
-        setError(getErrorMessage(cause, t('albumDetail.loadError', 'Failed to load album.')));
+        setError(getErrorMessage(cause, t('albumDetail.loadError', 'Failed to load release.')));
       } finally {
         if (!signal.aborted) setLoading(false);
       }
@@ -152,7 +173,7 @@ export default function AlbumDetailView() {
 
           <CardContent sx={{ flex: 1, width: '100%', pt: 0 }}>
             <Box sx={{ display: 'flex', alignItems: 'center', mb: 2, flexWrap: 'wrap', gap: 1, minWidth: 0 }}>
-              <IconButton aria-label={t('albumDetail.playAlbum', 'Play Album')} onClick={handlePlayAlbum} color="success">
+              <IconButton aria-label={t('albumDetail.playAlbum', 'Play Release')} onClick={handlePlayAlbum} color="success">
                 <PlayArrow />
               </IconButton>
               <ListenerStateControls target={{ kind: 'release', id: release.id }} initial={release.listenerState} />

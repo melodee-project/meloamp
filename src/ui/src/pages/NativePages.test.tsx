@@ -50,7 +50,7 @@ it.each([
       relayJson(200, { version: 'mql/1', items: [mockTrack({ title: 'Filtered track' })] }),
   });
   render(<FavoritesPage />);
-  await screen.findByText(/no liked songs/i);
+  await screen.findByText(/no liked tracks/i);
   fireEvent.click(screen.getByRole('tab', { name: label }));
   expect(await screen.findByText('Filtered track')).toBeInTheDocument();
   expect(relay.requests.find((request) => request.method === 'POST')?.body).toEqual({ query, limit: 20 });
@@ -62,7 +62,11 @@ it.each(['albums', 'artists'])(
     const relay = setupRelayFetchMock();
     render(<FavoritesPage />, { initialEntries: [`/favorites?type=${type}&filter=rated`] });
     expect(screen.getByRole('alert')).toHaveTextContent('not available in this view yet');
-    expect(relay.requests).toHaveLength(0);
+    expect(
+      relay.requests.filter(
+        (request) => !request.path.includes('/stats/listening') && !request.path.includes('/user-state/export'),
+      ),
+    ).toHaveLength(0);
   },
 );
 
@@ -346,7 +350,11 @@ it.each([RequestsPage, PlaybackToolsPage, ArtistLookupPage, AdminUsersPage])(
     const relay = setupRelayFetchMock();
     render(<Page />);
     expect(screen.getByRole('alert')).toBeInTheDocument();
-    expect(relay.requests).toHaveLength(0);
+    expect(
+      relay.requests.filter(
+        (request) => !request.path.includes('/stats/listening') && !request.path.includes('/user-state/export'),
+      ),
+    ).toHaveLength(0);
   },
 );
 

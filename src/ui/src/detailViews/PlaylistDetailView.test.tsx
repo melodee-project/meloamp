@@ -45,7 +45,7 @@ describe('PlaylistDetailView', () => {
   test('displays songs section after loading', async () => {
     renderWithProviders(<PlaylistDetailView />, { route: '/playlists/playlist-1' });
     await waitFor(() => {
-      expect(screen.getByText('Songs')).toBeInTheDocument();
+      expect(screen.getByText('Tracks')).toBeInTheDocument();
     });
   });
 });

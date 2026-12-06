@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 
 import { melodeeApi } from '../melodee/api';
 import { useQueueStore, type Song } from '../queueStore';
-import { usePlayReporting } from './usePlayReporting';
+import { PLAY_REPORTED_EVENT, usePlayReporting, whenPlayReportsSettled } from './usePlayReporting';
 
 vi.mock('../melodee/api', () => ({
   melodeeApi: { reportPlay: vi.fn() },
@@ -112,6 +112,74 @@ describe('usePlayReporting', () => {
         playedMs: 200_000,
       }),
     );
+
+    view.unmount();
+  });
+
+  test('reports the whole Track when the element resets currentTime at ended', () => {
+    const { audio, view } = setup();
+    audio.currentTime = 0; // some browsers reset before the ended listener runs
+
+    act(() => {
+      audio.emit('ended');
+    });
+
+    expect(reportPlay).toHaveBeenCalledWith(
+      expect.objectContaining({
+        trackId: 'track-1',
+        completion: 'completed',
+        playedMs: 200_000,
+      }),
+    );
+
+    view.unmount();
+  });
+
+  test('announces the accepted play and settles its report promise', async () => {
+    const { audio, view } = setup();
+    audio.currentTime = 200;
+    const onReported = vi.fn();
+    window.addEventListener(PLAY_REPORTED_EVENT, onReported);
+
+    act(() => {
+      audio.emit('ended');
+    });
+
+    await whenPlayReportsSettled();
+    expect(onReported).toHaveBeenCalledTimes(1);
+    expect(onReported.mock.calls[0]![0]).toMatchObject({ detail: { trackId: 'track-1' } });
+
+    window.removeEventListener(PLAY_REPORTED_EVENT, onReported);
+    view.unmount();
+  });
+
+  test('the settlement promise waits for an in-flight report', async () => {
+    let resolveReport!: () => void;
+    reportPlay.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveReport = () => resolve({ eventId: 'event-1', qualification: 'qualified', recorded: true });
+        }),
+    );
+    const { audio, view } = setup();
+    audio.currentTime = 200;
+
+    act(() => {
+      audio.emit('ended');
+    });
+
+    let settled = false;
+    const settlement = whenPlayReportsSettled().then(() => {
+      settled = true;
+    });
+    await Promise.resolve();
+    expect(settled).toBe(false);
+
+    await act(async () => {
+      resolveReport();
+      await settlement;
+    });
+    expect(settled).toBe(true);
 
     view.unmount();
   });

@@ -47,7 +47,7 @@ describe('Sidebar', () => {
   test('renders navigation items', () => {
     renderWithProviders(<Sidebar {...defaultProps} />);
     expect(screen.getByText('Dashboard')).toBeInTheDocument();
-    expect(screen.getByText('Albums')).toBeInTheDocument();
+    expect(screen.getByText('Releases')).toBeInTheDocument();
   });
 
   test('renders settings link', () => {

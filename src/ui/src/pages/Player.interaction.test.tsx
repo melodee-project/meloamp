@@ -84,7 +84,7 @@ describe('Player listener actions', () => {
     expect(await screen.findByRole('button', { name: /remove from favorites/i })).toBeInTheDocument();
   });
 
-  it('shows a track hearted in the player under My Library -> Songs -> Liked', async () => {
+  it('shows a track hearted in the player under My Library -> Tracks -> Liked', async () => {
     let favorite = false;
     getMockApi().resetHandlers();
     getMockApi().onGet('/user/songs/liked').reply(403);
@@ -115,7 +115,7 @@ describe('Player listener actions', () => {
 
     expect(await screen.findByRole('button', { name: /unfavorite/i })).toBeInTheDocument();
     expect(screen.getByText('Song One')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Songs' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Tracks' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('tab', { name: 'Liked' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(relay.requests.some((request) => request.path === '/relay/api/v1/favorites?limit=20')).toBe(true);

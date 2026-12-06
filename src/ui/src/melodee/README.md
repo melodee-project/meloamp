@@ -88,17 +88,32 @@ as tested compatibility utilities; application screens do not use them.
   and `/genres`, with wire-to-card conversion in `catalogView.ts`.
 - Artist, release and track details read the caller's nested `listenerState` and
   mutate favorite, rating, dislike and pin through the matching native routes.
+- Random play reads `/tracks/random`, which returns a bounded uniformly random
+  selection of Tracks eligible for automatic playback (playable asset, excluded
+  genres, disliked policy). The client does not sample; it queues the rows.
 - My Library reads `/favorites` for likes and `/mql/execute` for dislikes,
-  ratings and tracks rated four stars or higher. Advanced Search uses native
-  MQL validation and execution, including continuation cursors.
+  ratings and tracks rated four stars or higher. Its **Play Statistics** and
+  **My Statistics** cards read `/stats/listening` and the account's
+  `/user-state/export` document, which is also the only source for Artist and
+  Release dislikes and pins. Advanced Search uses native MQL validation and
+  execution, including continuation cursors.
 - Playlists use native details, entry IDs, revisions, order and import calls.
   Static playlists preserve repeated Tracks; dynamic playlists follow every
   evaluation cursor before playback or export. Smart Playlists are native
   dynamic playlists with an MQL query.
 - Analytics reads timestamp ranges and millisecond totals from `/stats/listening`.
-  The dashboard reads `/stats/catalog` for the instance-wide card totals: active
+  The dashboard reads `/stats/catalog` for the instance-wide card totals (active
   Artists, Releases and Tracks, the sum of preferred durations, and the count of
-  qualified live plays across every account.
+  qualified live plays across every account) and `/user-state/export` for the
+  **Pinned** Artists and Releases section. The instance cards honor the
+  `showCatalogStats` listener setting.
+- Release summaries carry their own `trackCount`, `totalDurationMs` and
+  `favorite` state, and a Track summary carries its primary-Release
+  `trackNumber`; a Release detail's Track references may also carry
+  `durationMs`. Cards and detail views use those values directly, so a list
+  never shows a made-up zero count, `#0` or `--:--`. If a server omits a
+  Track-reference duration, the Release detail resolves just that gap from the
+  Track detail.
 - Shares use native target kinds, expiry days and revocation. Share tokens are
   shown only at creation, are never persisted, and cannot be reconstructed from
   inventory rows. The copied link is the server's headless public-share API

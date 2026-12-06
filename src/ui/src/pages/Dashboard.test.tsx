@@ -3,6 +3,7 @@ import Dashboard from './Dashboard';
 import { setupApiMock, cleanupApiMock } from '../test/apiMock';
 import { relayJson, setupRelayFetchMock } from '../test/relayFetchMock';
 import * as testUtils from '../test/testUtils';
+import { updateUserSettings } from '../settings';
 
 function renderDashboard() {
   // `testUtils.render` already supplies i18n, the MUI theme, and a router.
@@ -69,4 +70,30 @@ describe('Dashboard', () => {
 
     expect(await testUtils.screen.findByRole('alert')).toBeInTheDocument();
   });
+
+
+  test('shows pinned Artists and Releases directly under the stats', async () => {
+    renderDashboard();
+
+    const heading = await testUtils.screen.findByText('Pinned');
+    const section = heading.nextElementSibling as HTMLElement;
+    expect(testUtils.within(section).getAllByText('Artist One').length).toBeGreaterThan(0);
+    expect(testUtils.within(section).getAllByText('Artist Two').length).toBeGreaterThan(0);
+    expect(testUtils.within(section).getByText('Album Two')).toBeInTheDocument();
+  });
+
+  test('hides the instance catalog cards when the listener turns them off', async () => {
+    updateUserSettings({ showCatalogStats: false });
+    const relay = setupRelayFetchMock({
+      'GET /stats/catalog': () =>
+        relayJson(200, { plays: 42, artists: 7, releases: 4, tracks: 3, totalDurationMs: 7_400_000 }),
+    });
+
+    renderDashboard();
+
+    expect(await testUtils.screen.findByText('Recent Artists')).toBeInTheDocument();
+    expect(testUtils.screen.queryByText('Plays')).not.toBeInTheDocument();
+    expect(relay.requests.some((request) => request.path.includes('/stats/catalog'))).toBe(false);
+  });
+
 });

@@ -83,7 +83,7 @@ describe('page smoke tests', () => {
     render(<FavoritesPage />);
     await settle();
     expect(screen.getByText('My Library')).toBeInTheDocument();
-    expect(screen.getByText(/No liked Songs/)).toBeInTheDocument();
+    expect(screen.getByText(/No liked Tracks/)).toBeInTheDocument();
   });
   test('GenresPage renders an empty native genre registry', async () => {
     setupRelayFetchMock({ 'GET /genres': () => relayJson(200, { items: [], registryVersion: 1 }) });

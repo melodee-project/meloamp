@@ -37,7 +37,7 @@ describe('LoadingState', () => {
   it('renders with different sizes', () => {
     const { rerender } = renderWithI18n(<LoadingState size="small" />);
     expect(screen.getByRole('status')).toBeInTheDocument();
-    
+
     rerender(
       <I18nextProvider i18n={i18n}>
         <LoadingState size="large" />
@@ -60,9 +60,9 @@ describe('EmptyState', () => {
 
   it('renders with custom title and description', () => {
     renderWithI18n(
-      <EmptyState 
-        title="Custom Title" 
-        description="Custom description text" 
+      <EmptyState
+        title="Custom Title"
+        description="Custom description text"
       />
     );
     expect(screen.getByText('Custom Title')).toBeInTheDocument();
@@ -72,21 +72,21 @@ describe('EmptyState', () => {
   it('renders action button when provided', () => {
     const handleClick = vi.fn();
     renderWithI18n(
-      <EmptyState 
-        action={{ label: 'Add Songs', onClick: handleClick }} 
+      <EmptyState
+        action={{ label: 'Add Tracks', onClick: handleClick }}
       />
     );
-    
-    const button = screen.getByRole('button', { name: 'Add Songs' });
+
+    const button = screen.getByRole('button', { name: 'Add Tracks' });
     expect(button).toBeInTheDocument();
-    
+
     fireEvent.click(button);
     expect(handleClick).toHaveBeenCalledTimes(1);
   });
 
   it('renders different types correctly', () => {
     const types = ['songs', 'albums', 'artists', 'playlists', 'search', 'favorites', 'genres'] as const;
-    
+
     types.forEach((type) => {
       const { unmount } = renderWithI18n(<EmptyState type={type} />);
       expect(screen.getByRole('status')).toBeInTheDocument();
@@ -109,19 +109,19 @@ describe('ErrorState', () => {
   it('renders retry button when onRetry is provided', () => {
     const handleRetry = vi.fn();
     renderWithI18n(<ErrorState onRetry={handleRetry} />);
-    
+
     const button = screen.getByRole('button', { name: /try again/i });
     expect(button).toBeInTheDocument();
-    
+
     fireEvent.click(button);
     expect(handleRetry).toHaveBeenCalledTimes(1);
   });
 
   it('renders with custom retry label', () => {
     renderWithI18n(
-      <ErrorState 
-        onRetry={() => {}} 
-        retryLabel="Reload Page" 
+      <ErrorState
+        onRetry={() => {}}
+        retryLabel="Reload Page"
       />
     );
     expect(screen.getByRole('button', { name: 'Reload Page' })).toBeInTheDocument();
@@ -134,7 +134,7 @@ describe('ErrorState', () => {
 
   it('renders different error types correctly', () => {
     const types = ['network', 'notFound', 'unauthorized', 'forbidden'] as const;
-    
+
     types.forEach((type) => {
       const { unmount } = renderWithI18n(<ErrorState type={type} />);
       expect(screen.getByRole('alert')).toBeInTheDocument();

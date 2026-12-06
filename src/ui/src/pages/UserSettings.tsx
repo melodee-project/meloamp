@@ -112,6 +112,17 @@ export default function UserSettings({ settings, onChange }: UserSettingsProps) 
         control={<Switch checked={settings.highContrast} onChange={e => onChange({ ...settings, highContrast: e.target.checked })} />}
         label={t('settings.highContrast')}
       />
+      <Box sx={{ display: 'block' }}>
+        <FormControlLabel
+          control={
+            <Switch
+              checked={settings.showCatalogStats !== false}
+              onChange={e => onChange({ ...settings, showCatalogStats: e.target.checked })}
+            />
+          }
+          label={t('settings.showCatalogStats', 'Show catalog statistics on the dashboard')}
+        />
+      </Box>
       <Box sx={{ mt: 2 }}>
         <Typography gutterBottom>{t('settings.fontScale')}</Typography>
         <Slider

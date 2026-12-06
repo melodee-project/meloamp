@@ -92,14 +92,17 @@ export interface WireReleasePage {
 /** @schema ReleaseDetail */
 export interface WireReleaseDetail {
   classification: string;
+  favorite: boolean;
   id: string;
   kind: string;
   mainArtist: WireArtist;
   originalYear: number;
   revision: number;
   title: string;
+  trackCount: number;
   tracks: WireMembership[];
   listenerState?: WireListenerState;
+  totalDurationMs: number;
 }
 
 /** @schema PageTrack */
@@ -122,6 +125,7 @@ export interface WireTrackDetail {
   durationMs?: number | null;
   listenerState?: WireListenerState;
   preferredAsset?: WirePreferredAsset;
+  trackNumber?: number | null;
 }
 
 /** @schema Search */
@@ -400,12 +404,18 @@ export interface WireArtistAlias {
 /** @schema Release */
 export interface WireRelease {
   classification: string;
+  /** Current-account favorite state for the Release. */
+  favorite: boolean;
   id: string;
   kind: string;
   mainArtist: WireArtist;
   originalYear: number;
   revision: number;
   title: string;
+  /** Number of Tracks on the Release. */
+  trackCount: number;
+  /** Sum of the Release's known Track durations, in milliseconds. */
+  totalDurationMs: number;
 }
 
 /** @schema Membership */
@@ -424,6 +434,11 @@ export interface WireTrack {
   id: string;
   title: string;
   durationMs?: number | null;
+  /**
+   * Position on the Track's primary Release. Null when the Track has no
+   * canonical membership, so a bare row never renders a made-up `#0`.
+   */
+  trackNumber?: number | null;
 }
 
 /** @schema PreferredAsset */
@@ -643,6 +658,8 @@ export type WireAutomationScope =
 export interface WireTrackRef {
   id: string;
   title: string;
+  /** Known preferred-asset duration, so a Release page can show each Track's time. */
+  durationMs?: number | null;
 }
 
 
@@ -775,4 +792,207 @@ export interface WireShareCreate {
   targetId: string;
   expiresInDays?: number;
   maxUses?: number;
+}
+
+// ---- Portable listener state (`GET /user-state/export`) ----
+//
+// The document is the account's complete preference inventory: Track, Artist
+// and Release facts plus pins and playlists. It is the only endpoint that
+// publishes Artist/Release dislikes and every pin, so My Library reads its
+// counts from one payload instead of paging many list endpoints.
+
+/** @schema UserStateExport */
+export interface WireUserStateExport {
+  document: WireUserStateDocument;
+  digest: string;
+}
+
+/** @schema UserStateDocument */
+export interface WireUserStateDocument {
+  schema: 'melodee-user-state/1';
+  source: WirePortableSource;
+  favorites?: WirePortableFavorite[];
+  ratings?: WirePortableRating[];
+  dislikes?: WirePortableDislike[];
+  artistFavorites?: WirePortableArtistFavorite[];
+  artistRatings?: WirePortableArtistRating[];
+  releaseFavorites?: WirePortableReleaseFavorite[];
+  releaseRatings?: WirePortableReleaseRating[];
+  artistDislikes?: WirePortableArtistDislike[];
+  releaseDislikes?: WirePortableReleaseDislike[];
+  trackPins?: WirePortableTrackPin[];
+  artistPins?: WirePortableArtistPin[];
+  releasePins?: WirePortableReleasePin[];
+  history?: WirePortableHistory;
+  playlists?: WirePortablePlaylist[];
+  preferences?: WirePortablePreferences | null;
+}
+
+/** @schema PortableSource */
+export interface WirePortableSource {
+  namespace?: string;
+  instance?: string;
+  exportedAtMillis?: number;
+}
+
+/** @schema PortableTrackRef */
+export interface WirePortableTrackRef {
+  trackId?: string | null;
+  legacyRef?: string | null;
+  title?: string | null;
+  artist?: string | null;
+  release?: string | null;
+  durationMs?: number | null;
+}
+
+/** @schema PortableArtistRef */
+export interface WirePortableArtistRef {
+  artistId?: string | null;
+  legacyRef?: string | null;
+  name?: string | null;
+}
+
+/** @schema PortableReleaseRef */
+export interface WirePortableReleaseRef {
+  releaseId?: string | null;
+  legacyRef?: string | null;
+  title?: string | null;
+  artist?: string | null;
+}
+
+/** @schema PortableFavorite */
+export interface WirePortableFavorite {
+  track?: WirePortableTrackRef;
+  favoritedAtMillis?: number | null;
+}
+
+/** @schema PortableRating */
+export interface WirePortableRating {
+  track?: WirePortableTrackRef;
+  rating?: number;
+  ratedAtMillis?: number | null;
+}
+
+/** @schema PortableDislike */
+export interface WirePortableDislike {
+  track?: WirePortableTrackRef;
+  dislikedAtMillis?: number | null;
+}
+
+/** @schema PortableArtistFavorite */
+export interface WirePortableArtistFavorite {
+  artist: WirePortableArtistRef;
+  favoritedAtMillis?: number | null;
+}
+
+/** @schema PortableArtistRating */
+export interface WirePortableArtistRating {
+  artist: WirePortableArtistRef;
+  rating: number;
+  ratedAtMillis?: number | null;
+}
+
+/** @schema PortableArtistDislike */
+export interface WirePortableArtistDislike {
+  artist: WirePortableArtistRef;
+  dislikedAtMillis?: number | null;
+}
+
+/** @schema PortableArtistPin */
+export interface WirePortableArtistPin {
+  artist: WirePortableArtistRef;
+  pinnedAtMillis?: number | null;
+  sortOrder?: number | null;
+}
+
+/** @schema PortableReleaseFavorite */
+export interface WirePortableReleaseFavorite {
+  release: WirePortableReleaseRef;
+  favoritedAtMillis?: number | null;
+}
+
+/** @schema PortableReleaseRating */
+export interface WirePortableReleaseRating {
+  release: WirePortableReleaseRef;
+  rating: number;
+  ratedAtMillis?: number | null;
+}
+
+/** @schema PortableReleaseDislike */
+export interface WirePortableReleaseDislike {
+  release: WirePortableReleaseRef;
+  dislikedAtMillis?: number | null;
+}
+
+/** @schema PortableReleasePin */
+export interface WirePortableReleasePin {
+  release: WirePortableReleaseRef;
+  pinnedAtMillis?: number | null;
+  sortOrder?: number | null;
+}
+
+/** @schema PortableTrackPin */
+export interface WirePortableTrackPin {
+  track: WirePortableTrackRef;
+  pinnedAtMillis?: number | null;
+  sortOrder?: number | null;
+}
+
+/** @schema PortableConcert */
+export interface WirePortableConcert {
+  artistId?: string | null;
+  date?: string | null;
+  venue?: string | null;
+  city?: string | null;
+}
+
+/** @schema PortablePlaylistEntry */
+export interface WirePortablePlaylistEntry {
+  track?: WirePortableTrackRef;
+  section?: string | null;
+  note?: string | null;
+}
+
+/** @schema PortablePlaylist */
+export interface WirePortablePlaylist {
+  id?: string | null;
+  title?: string;
+  description?: string | null;
+  kind?: 'static' | 'dynamic' | 'concert';
+  visibility?: 'private' | 'public' | null;
+  mqlQuery?: string | null;
+  concert?: WirePortableConcert | null;
+  entries?: WirePortablePlaylistEntry[];
+}
+
+/** @schema PortableHistoryEvent */
+export interface WirePortableHistoryEvent {
+  id?: string;
+  track?: WirePortableTrackRef;
+  occurredAtMillis?: number;
+  playedMs?: number;
+  source?: string | null;
+  qualification?: string | null;
+}
+
+/** @schema PortableHistorySummary */
+export interface WirePortableHistorySummary {
+  track?: WirePortableTrackRef;
+  playCount?: number;
+  playedMs?: number | null;
+  lastPlayedAtMillis?: number | null;
+}
+
+/** @schema PortableHistory */
+export interface WirePortableHistory {
+  events?: WirePortableHistoryEvent[];
+  summaries?: WirePortableHistorySummary[];
+}
+
+/** @schema PortablePreferences */
+export interface WirePortablePreferences {
+  autoplayEnabled?: boolean;
+  preferLossless?: boolean;
+  scrobbleEnabled?: boolean;
+  excludedGenres?: string[];
 }

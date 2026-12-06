@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Listener statistics in My Library.** The page now has **Play Statistics**
+  (plays, hours, distinct Artists, distinct Releases) and a **My Statistics**
+  section with liked/disliked/pinned/rated Artist, Release and Track counts,
+  owned playlist count, and clickable most-played Artist and Release cards.
+  Counts come from the account's `GET /user-state/export` document; play totals
+  and the most-played rows come from `GET /stats/listening`.
+- **Pinned section on the Dashboard.** Pinned Artists and Releases from the
+  listener's portable state render in a **Pinned** section directly under the
+  catalog cards.
+- **Dashboard catalog-card visibility setting.** Settings gained
+  **Show catalog statistics on the dashboard**, on by default. Turning it off
+  hides the instance-wide cards without affecting the rest of the Dashboard.
+- **Random play from the catalog.** A dice button in the app bar and a
+  labelled **Play random tracks** button on the dashboard queue up to 50 random
+  Tracks from the new `GET /tracks/random`. The server samples only Tracks
+  eligible for automatic playback (playable preferred asset, excluded genres
+  and disliked Tracks), so the client performs no sampling. The action reports
+  how many Tracks it queued, an empty eligible library, or a failed request.
+
 ### Changed
 - **Melodee contract 1.3.0 and catalog-detail listener state.** The vendored
   OpenAPI artifact is now 1.3.0. Artist, release and track detail responses
@@ -15,16 +35,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   listener-state request. Artist and release pages now expose the native
   favorite, rating, dislike and pin mutations, and the track page gains a pin
   control.
+- **Dependencies refreshed to their latest compatible releases.** `src/ui` uses
+  MUI 9.6, Vite 8.4, Vitest 5.1.2, React Router 7.18.7, axios 1.22 and the
+  current typescript-eslint toolchain; `src/electron` uses Electron 45.6.1.
+  Transitive pins (`brace-expansion`, `undici`, `tar`, `xml2js`, `source-map-js`
+  and friends) were advanced within their allowed ranges. TypeScript remains on
+  6.0.x because typescript-eslint still requires `<6.1.0`.
+- **The UI production build splits vendor code** into `vendor-react`,
+  `vendor-mui`, `vendor-i18n` and `vendor` chunks instead of raising Vite's
+  `chunkSizeWarningLimit`, so the default chunk-size warning is resolved rather
+  than suppressed.
 - **The desktop client now reads the native CMA catalog.** Dashboard, artist /
   release / track browse and detail pages, the playlist list and the playlist
   picker use `melodee/api.ts` (`/artists`, `/releases`, `/tracks`, `/playlists`,
   listener state) instead of the previous API paths. Cursor-paged catalogs use a
   Load more control. Cards and detail views render covers from the API's
   owner-addressable artwork route for artist, release, track and playlist
-  owners. Catalog counts and list sorting are still unpublished; the remaining
-  pages are tracked in `src/ui/src/melodee/README.md`.
+  owners. Release summaries now publish their Track count, total duration and
+  favorite state, and Track summaries publish their primary-Release position,
+  so lists no longer render zero counts or `#0`. The remaining pages are tracked
+  in `src/ui/src/melodee/README.md`.
+- **Album/Song terminology is now Release/Track throughout the UI.** Navigation,
+  headings, cards, empty states, import/export summaries, search labels and the
+  nine shipped locales use the Melodee rewrite vocabulary. Internal API model
+  names and URL paths are unchanged.
 
 ### Fixed
+- **Release detail Tracks show their real duration** instead of `--:--`, and
+  Release cards on Artist detail and the Releases page show the Release's Track
+  count and total length instead of `0 songs`/`0 tracks`.
+- **Favorited Releases show an active heart** on the Artist detail release
+  cards.
+- **The Tracks view shows the real Track number** (e.g. `4:36 | #3`) instead of
+  `#0`, and omits the number when a bare Track has no Release position.
+- **A completed listen appears in History immediately.** The player reports the
+  full Track duration on `ended` even when the media element resets
+  `currentTime`, and History waits for in-flight play reports and reloads when
+  an accepted report arrives.
 - **Dashboard cards show instance-wide totals again.** The five cards read the
   new `GET /stats/catalog`: active Artists, Releases and Tracks, the sum of
   known preferred durations, and the number of qualified plays recorded across

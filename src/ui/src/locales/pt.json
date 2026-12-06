@@ -1,7 +1,7 @@
 {
   "dashboard": {
     "recentArtists": "Artistas recentes",
-    "recentAlbums": "Álbuns recentes",
+    "recentAlbums": "Lançamentos recentes",
     "yourPlaylists": "Suas playlists"
   },
   "common": {
@@ -32,9 +32,9 @@
   "nav": {
     "dashboard": "Painel",
     "artists": "Artistas",
-    "albums": "Álbuns",
+    "albums": "Lançamentos",
     "playlists": "Playlists",
-    "songs": "Músicas",
+    "songs": "Faixas",
     "queue": "Fila",
     "settings": "Configurações",
     "profile": "Perfil",
@@ -52,7 +52,7 @@
     "now": "Agora"
   },
   "songCard": {
-    "unknownAlbum": "Álbum desconhecido",
+    "unknownAlbum": "Lançamento desconhecido",
     "unknownArtist": "Artista desconhecido",
     "playNext": "Tocar próximo",
     "favorite": "Favorito",
@@ -62,23 +62,23 @@
     "addLast": "Adicionar por último na fila"
   },
   "albumCard": {
-    "songs": "{{count}} músicas"
+    "songs": "{{count}} faixas"
   },
   "artistCard": {
-    "albums": "{{count}} álbuns",
-    "songs": "{{count}} músicas"
+    "albums": "{{count}} lançamentos",
+    "songs": "{{count}} faixas"
   },
   "playlistCard": {
-    "songCount": "{{count}} músicas"
+    "songCount": "{{count}} faixas"
   },
   "playlistManager": {
     "title": "Playlists"
   },
   "search": {
-    "placeholder": "Pesquisar artistas, álbuns, músicas...",
+    "placeholder": "Pesquisar artistas, lançamentos, faixas...",
     "error": "Ocorreu um erro: {{error}}",
     "addToQueue": "Adicionar à fila",
-    "song": "Música",
+    "song": "Faixa",
     "playlist": "Playlist"
   },
   "queue": {
@@ -108,27 +108,29 @@
     "error": "Falha no login. Verifique suas credenciais."
   },
   "statistic": {
-    "songsPlayed": "Músicas tocadas",
+    "songsPlayed": "Faixas tocadas",
     "artistsLiked": "Artistas curtidos",
-    "albumsLiked": "Álbuns curtidos"
+    "albumsLiked": "Lançamentos curtidos"
   },
   "albumDetail": {
     "artist": "Artista",
     "releaseYear": "Ano de lançamento",
-    "tracks": "Músicas",
+    "tracks": "Faixas",
     "duration": "Duração",
-    "noTracks": "Nenhuma música encontrada"
+    "noTracks": "Nenhuma faixa encontrada"
   },
   "artistDetail": {
-    "albums": "Álbuns",
-    "songs": "Músicas"
+    "albums": "Lançamentos",
+    "songs": "Faixas"
   },
   "playlistDetail": {
     "createdBy": "Criado por",
-    "tracks": "Músicas",
-    "playAll": "Tocar tudo",    "loadingAll": "Carregando...",    "edit": "Editar",
+    "tracks": "Faixas",
+    "playAll": "Tocar tudo",
+    "loadingAll": "Carregando...",
+    "edit": "Editar",
     "delete": "Excluir",
-    "noSongs": "Nenhuma música nesta playlist",
+    "noSongs": "Nenhuma faixa nesta playlist",
     "removeSong": "Remover da playlist",
     "loadError": "Falha ao carregar a playlist",
     "saveSuccess": "Playlist salva com sucesso",
@@ -137,5 +139,12 @@
     "deleteError": "Falha ao excluir a playlist",
     "deleteDialogTitle": "Excluir playlist",
     "deleteDialogMessage": "Tem certeza de que deseja excluir \"{{name}}\"? Esta ação não pode ser desfeita."
+  },
+  "random": {
+    "play": "Reproduzir faixas aleatórias",
+    "tooltip": "Reproduzir faixas aleatórias da sua biblioteca",
+    "started": "Reproduzindo {{count}} faixas aleatórias",
+    "empty": "Nenhuma faixa reproduzível na sua biblioteca.",
+    "error": "Não foi possível carregar faixas aleatórias."
   }
 }

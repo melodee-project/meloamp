@@ -9,8 +9,9 @@ import { beforeEach, afterEach, describe, expect, it } from 'vitest';
 
 import HistoryPage from './HistoryPage';
 import { cleanupRelayFetchMock, relayJson, setupRelayFetchMock } from '../test/relayFetchMock';
-import { render, screen, waitFor } from '../test/testUtils';
+import { act, render, screen, waitFor } from '../test/testUtils';
 import { useQueueStore } from '../queueStore';
+import { PLAY_REPORTED_EVENT } from '../hooks/usePlayReporting';
 
 const EVENTS = [
   {
@@ -58,5 +59,21 @@ describe('HistoryPage', () => {
     await waitFor(() => {
       expect(useQueueStore.getState().queue.some((song) => song.id === 'track-1')).toBe(true);
     });
+  });
+
+  it('shows a just-completed play without a manual refresh', async () => {
+    let calls = 0;
+    setupRelayFetchMock({
+      'GET /history': () =>
+        relayJson(200, { items: ++calls === 1 ? [] : EVENTS, nextCursor: null }),
+    });
+    render(<HistoryPage />);
+
+    expect(await screen.findByText(/no play history yet/i)).toBeInTheDocument();
+    act(() => {
+      window.dispatchEvent(new Event(PLAY_REPORTED_EVENT));
+    });
+
+    expect(await screen.findByText('Song One')).toBeInTheDocument();
   });
 });

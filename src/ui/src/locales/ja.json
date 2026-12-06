@@ -1,7 +1,7 @@
 {
   "dashboard": {
     "recentArtists": "アーティスト（最近再生）",
-    "recentAlbums": "アルバム（最近再生）",
+    "recentAlbums": "リリース（最近再生）",
     "yourPlaylists": "あなたのプレイリスト"
   },
   "common": {
@@ -32,9 +32,9 @@
   "nav": {
     "dashboard": "ダッシュボード",
     "artists": "アーティスト",
-    "albums": "アルバム",
+    "albums": "リリース",
     "playlists": "プレイリスト",
-    "songs": "曲",
+    "songs": "トラック",
     "queue": "キュー",
     "settings": "設定",
     "profile": "プロフィール",
@@ -52,7 +52,7 @@
     "now": "今"
   },
   "songCard": {
-    "unknownAlbum": "不明なアルバム",
+    "unknownAlbum": "不明なリリース",
     "unknownArtist": "不明なアーティスト",
     "playNext": "次に再生",
     "favorite": "お気に入り",
@@ -62,23 +62,23 @@
     "addLast": "最後に追加"
   },
   "albumCard": {
-    "songs": "{{count}} 曲"
+    "songs": "{{count}} トラック"
   },
   "artistCard": {
-    "albums": "{{count}} アルバム",
-    "songs": "{{count}} 曲"
+    "albums": "{{count}} リリース",
+    "songs": "{{count}} トラック"
   },
   "playlistCard": {
-    "songCount": "{{count}} 曲"
+    "songCount": "{{count}} トラック"
   },
   "playlistManager": {
     "title": "プレイリスト"
   },
   "search": {
-    "placeholder": "アーティスト、アルバム、曲を検索...",
+    "placeholder": "アーティスト、リリース、トラックを検索...",
     "error": "エラーが発生しました: {{error}}",
     "addToQueue": "キューに追加",
-    "song": "曲",
+    "song": "トラック",
     "playlist": "プレイリスト"
   },
   "queue": {
@@ -108,29 +108,29 @@
     "error": "ログインに失敗しました。資格情報を確認してください。"
   },
   "statistic": {
-    "songsPlayed": "再生された曲数",
+    "songsPlayed": "再生されたトラック数",
     "artistsLiked": "お気に入りアーティスト",
-    "albumsLiked": "お気に入りアルバム"
+    "albumsLiked": "お気に入りリリース"
   },
   "albumDetail": {
     "artist": "アーティスト",
     "releaseYear": "リリース年",
-    "tracks": "曲",
+    "tracks": "トラック",
     "duration": "再生時間",
-    "noTracks": "曲が見つかりません"
+    "noTracks": "トラックが見つかりません"
   },
   "artistDetail": {
-    "albums": "アルバム",
-    "songs": "曲"
+    "albums": "リリース",
+    "songs": "トラック"
   },
   "playlistDetail": {
     "createdBy": "作成者",
-    "tracks": "曲",
+    "tracks": "トラック",
     "playAll": "すべて再生",
     "loadingAll": "読み込み中...",
     "edit": "編集",
     "delete": "削除",
-    "noSongs": "このプレイリストに曲はありません",
+    "noSongs": "このプレイリストにトラックはありません",
     "removeSong": "プレイリストから削除",
     "loadError": "プレイリストの読み込みに失敗しました",
     "saveSuccess": "プレイリストを保存しました",
@@ -139,5 +139,12 @@
     "deleteError": "プレイリストの削除に失敗しました",
     "deleteDialogTitle": "プレイリストを削除",
     "deleteDialogMessage": "\"{{name}}\"を削除してもよろしいですか？この操作は元に戻せません。"
+  },
+  "random": {
+    "play": "ランダム再生",
+    "tooltip": "ライブラリからランダムにトラックを再生します",
+    "started": "ランダムなトラックを{{count}}トラック再生中",
+    "empty": "再生できるトラックがライブラリにありません。",
+    "error": "ランダムなトラックを読み込めませんでした。"
   }
 }

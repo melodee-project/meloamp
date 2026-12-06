@@ -59,7 +59,7 @@ test('imports matched songs and shows a persistent summary of unmatched entries'
   await selectImport('#EXTM3U\n#MELOAMP-SONG-ID:known\n/stream/known\n#EXTINF:1,Artist - Missing\nmissing.mp3');
 
   const dialog = screen.getByRole('dialog');
-  expect(await within(dialog).findByText('Matched 1 of 2 songs; 1 unmatched.')).toBeInTheDocument();
+  expect(await within(dialog).findByText('Matched 1 of 2 tracks; 1 unmatched.')).toBeInTheDocument();
   within(dialog).getByText('Artist - Missing');
   // The dialog keeps the summary and the import button stays disabled once the
   // playlist exists: a second click of the same file must not write it twice.
@@ -77,7 +77,7 @@ test('imports matched songs and shows a persistent summary of unmatched entries'
 test('does not create an empty playlist when no entries match', async () => {
   await selectImport('#EXTINF:1,Missing\nmissing.mp3');
 
-  expect(await screen.findByText(/no matching songs/i)).toBeInTheDocument();
+  expect(await screen.findByText(/no matching tracks/i)).toBeInTheDocument();
   expect(imported).toHaveLength(0);
 });
 

@@ -43,10 +43,10 @@ describe('ArtistDetailView', () => {
     expect((await screen.findAllByText('Artist One')).length).toBeGreaterThan(0);
   });
 
-  test('displays artist albums section', async () => {
+  test('displays the Releases section', async () => {
     renderWithProviders(<ArtistDetailView />, { route: '/artists/artist-1' });
     await waitFor(() => {
-      expect(screen.getByText('Albums')).toBeInTheDocument();
+      expect(screen.getByText('Releases')).toBeInTheDocument();
     });
   });
 
@@ -127,5 +127,20 @@ describe('ArtistDetailView', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Favorites are unavailable.');
     expect(within(controls).getByRole('button', { name: 'Favorite' })).toBeInTheDocument();
+  });
+
+  test('shows each Release track count and total length', async () => {
+    renderWithProviders(<ArtistDetailView />, { route: '/artists/artist-1' });
+    expect(await screen.findByText(/2 tracks/)).toBeInTheDocument();
+    expect(screen.getByText(/6:20/)).toBeInTheDocument();
+    expect(screen.getByText(/3 tracks/)).toBeInTheDocument();
+    expect(screen.getByText(/9:20/)).toBeInTheDocument();
+    expect(screen.queryByText(/0 songs/i)).not.toBeInTheDocument();
+  });
+
+  test('shows the active favorite heart only on favorited Releases', async () => {
+    renderWithProviders(<ArtistDetailView />, { route: '/artists/artist-1' });
+    expect(await screen.findByText('Album One')).toBeInTheDocument();
+    expect(screen.getAllByRole('img', { name: 'Favorite release' })).toHaveLength(1);
   });
 });

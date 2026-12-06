@@ -134,7 +134,7 @@ describe('App Navigation', () => {
       expect(screen.getByRole('link', { name: /dashboard/i })).toBeInTheDocument();
     });
     
-    const navLinks = ['dashboard', 'artists', 'albums', 'playlists', 'songs'];
+    const navLinks = ['dashboard', 'artists', 'releases', 'playlists', 'tracks'];
     for (const linkName of navLinks) {
       const pattern = new RegExp(`^${linkName}$`, 'i');
       expect(screen.getByRole('link', { name: pattern })).toBeInTheDocument();

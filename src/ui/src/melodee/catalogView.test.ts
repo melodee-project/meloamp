@@ -18,6 +18,9 @@ const release: WireRelease = {
   originalYear: 2026,
   revision: 1,
   mainArtist: { id: artistId, name: '18 Figures' },
+  favorite: false,
+  trackCount: 8,
+  totalDurationMs: 276_000,
 };
 
 describe('catalog artwork URLs', () => {

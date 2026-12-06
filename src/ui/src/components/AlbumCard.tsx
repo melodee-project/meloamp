@@ -5,7 +5,7 @@ import { Album } from '../apiModels';
 import { useQueueStore } from '../queueStore';
 import { melodeeApi } from '../melodee/api';
 import { songFromMembership } from '../melodee/catalogView';
-import { PlayArrow } from '@mui/icons-material';
+import { Favorite, PlayArrow } from '@mui/icons-material';
 import { toQueueSong } from './toQueueSong';
 import { useTranslation } from 'react-i18next';
 import CoverArt from './CoverArt';
@@ -51,6 +51,19 @@ export default function AlbumCard({ album, compact }: { album: Album; compact?: 
           onClick={handlePlayAlbum}
           sx={{ cursor: 'pointer', filter: hovered ? 'brightness(0.7)' : 'none', transition: 'filter 0.2s' }}
         />
+        {album.userStarred && (
+          <Favorite
+            titleAccess={t('albumCard.favorite', 'Favorite release')}
+            sx={{
+              position: 'absolute',
+              top: 8,
+              right: 8,
+              fontSize: 32,
+              color: 'primary.main',
+              filter: 'drop-shadow(0 1px 3px rgba(0,0,0,0.55))',
+            }}
+          />
+        )}
         {hovered && (
           <Box sx={{
             position: 'absolute',
@@ -90,7 +103,18 @@ export default function AlbumCard({ album, compact }: { album: Album; compact?: 
           {album.name}
         </Typography>
         <Typography variant="body2">{album.artist.name}</Typography>
-        <Typography variant="body2">{album.releaseYear} | {t('albumCard.songs', { count: album.songCount })} | {album.durationFormatted}</Typography>
+        {album.releaseYear > 0 && (
+          <Typography variant="caption" color="text.secondary">{album.releaseYear}</Typography>
+        )}
+        {(() => {
+          const details = [
+            album.songCount >= 0 ? t('albumCard.tracks', { count: album.songCount }) : '',
+            album.durationFormatted,
+          ]
+            .filter(Boolean)
+            .join(' | ');
+          return details ? <Typography variant="body2">{details}</Typography> : null;
+        })()}
       </CardContent>
     </Card>    
   );

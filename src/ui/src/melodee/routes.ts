@@ -33,6 +33,8 @@ export const MELODEE_ROUTES = {
   releases: () => '/releases',
   release: (releaseId: string) => `/releases/${id(releaseId)}`,
   tracks: () => '/tracks',
+  /** A bounded, uniformly random selection of automatic-playback candidates. */
+  randomTracks: () => '/tracks/random',
   track: (trackId: string) => `/tracks/${id(trackId)}`,
   /** Handed to `<audio>`; the relay authenticates it, so the URL holds no secret. */
   trackStream: (trackId: string) => `/tracks/${id(trackId)}/stream`,
@@ -70,6 +72,9 @@ export const MELODEE_ROUTES = {
   listeningStats: () => '/stats/listening',
   /** Instance-wide catalog totals and the qualified play count. */
   catalogStats: () => '/stats/catalog',
+
+  /** The account's complete portable listener state (favorites, ratings, pins, ...). */
+  userStateExport: () => '/user-state/export',
 
   // Playlists (static, dynamic MQL and concert).
   playlists: () => '/playlists',

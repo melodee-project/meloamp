@@ -18,6 +18,8 @@ export interface UserSettings {
   shuffleEnabled: boolean;
   equalizerGains: number[];
   dashboardRecentLimit: number;
+  /** Whether the Dashboard shows the instance-wide catalog cards. */
+  showCatalogStats: boolean;
 }
 
 export type SettingsPatch = Partial<UserSettings>;
@@ -37,6 +39,7 @@ export const DEFAULT_SETTINGS: Readonly<UserSettings> = Object.freeze({
   shuffleEnabled: false,
   equalizerGains: Object.freeze(Array(EQUALIZER_BAND_COUNT).fill(0)) as unknown as number[],
   dashboardRecentLimit: 10,
+  showCatalogStats: true,
 });
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -69,5 +72,9 @@ export function coerceUserSettings(raw: unknown): UserSettings {
       clampNumber(gains[index], 0, -12, 12),
     ),
     dashboardRecentLimit: clampNumber(value.dashboardRecentLimit, DEFAULT_SETTINGS.dashboardRecentLimit, 1, 100),
+    showCatalogStats:
+      typeof value.showCatalogStats === 'boolean'
+        ? value.showCatalogStats
+        : DEFAULT_SETTINGS.showCatalogStats,
   };
 }

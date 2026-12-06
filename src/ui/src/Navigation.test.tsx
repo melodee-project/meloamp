@@ -29,7 +29,7 @@ describe('Core Navigation Smoke Tests', () => {
     });
     
     // Dashboard sections should be visible
-    expect(screen.getByText(/recent albums/i)).toBeInTheDocument();
+    expect(screen.getByText(/recent releases/i)).toBeInTheDocument();
     expect(screen.getByText(/your playlists/i)).toBeInTheDocument();
   });
 
@@ -49,33 +49,33 @@ describe('Core Navigation Smoke Tests', () => {
     });
   });
 
-  test('Albums page renders when navigating', async () => {
+  test('Releases page renders when navigating', async () => {
     render(<App />);
     
-    // Navigate to Albums
+    // Navigate to Releases
     await waitFor(() => {
-      expect(screen.getByRole('link', { name: /^albums$/i })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /^releases$/i })).toBeInTheDocument();
     });
-    fireEvent.click(screen.getByRole('link', { name: /^albums$/i }));
+    fireEvent.click(screen.getByRole('link', { name: /^releases$/i }));
     
-    // Albums page should render
+    // Releases page should render
     await waitFor(() => {
-      expect(screen.getByRole('link', { name: /^albums$/i })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /^releases$/i })).toBeInTheDocument();
     });
   });
 
-  test('Songs page renders when navigating', async () => {
+  test('Tracks page renders when navigating', async () => {
     render(<App />);
     
-    // Navigate to Songs
+    // Navigate to Tracks
     await waitFor(() => {
-      expect(screen.getByRole('link', { name: /^songs$/i })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /^tracks$/i })).toBeInTheDocument();
     });
-    fireEvent.click(screen.getByRole('link', { name: /^songs$/i }));
+    fireEvent.click(screen.getByRole('link', { name: /^tracks$/i }));
     
-    // Songs page should render
+    // Tracks page should render
     await waitFor(() => {
-      expect(screen.getByRole('link', { name: /^songs$/i })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /^tracks$/i })).toBeInTheDocument();
     });
   });
 

@@ -24,7 +24,7 @@ const EMPTY_ARTIST: Artist = {
 const EMPTY_ALBUM: Album = {
   id: '',
   artist: EMPTY_ARTIST,
-  name: 'Unknown Album',
+  name: 'Unknown Release',
   thumbnailUrl: '',
   imageUrl: '',
   releaseYear: 0,

@@ -86,8 +86,13 @@ export function artistFromCatalog(artist: WireArtist | WireArtistDetail): Artist
 }
 
 export function albumFromCatalog(release: WireRelease | WireReleaseDetail): Album {
-  const detail = 'tracks' in release ? release : null;
   const artwork = catalogArtworkUrl('release', release.id);
+  // The native Release summary publishes its own totals; the detail's
+  // memberships are the same set, so both paths agree.
+  // A server that predates the published totals omits them; keep the value
+  // unknown (-1) so the card hides the line instead of claiming "0 tracks".
+  const songCount = release.trackCount ?? -1;
+  const durationMs = release.totalDurationMs ?? -1;
   return {
     ...UNKNOWN_ALBUM,
     id: release.id,
@@ -100,7 +105,10 @@ export function albumFromCatalog(release: WireRelease | WireReleaseDetail): Albu
       name: release.mainArtist.name,
     },
     releaseYear: release.originalYear,
-    songCount: detail?.tracks.length ?? 0,
+    userStarred: release.favorite ?? false,
+    songCount,
+    durationMs,
+    durationFormatted: formatDuration(durationMs),
   };
 }
 
@@ -142,7 +150,7 @@ export function songFromCatalog(track: WireTrack, context: TrackContext = {}): S
     durationFormatted: formatDuration(track.durationMs),
     userStarred: context.favorite ?? track.favorite,
     userRating: 0,
-    songNumber: 0,
+    songNumber: track.trackNumber ?? 0,
     bitrate: 0,
     playCount: 0,
     createdAt: '',
@@ -155,7 +163,12 @@ export function songFromCatalog(track: WireTrack, context: TrackContext = {}): S
 export function songFromMembership(membership: WireMembership, release: WireReleaseDetail): Song {
   return {
     ...songFromCatalog(
-      { id: membership.track.id, title: membership.displayTitle || membership.track.title, favorite: false },
+      {
+        id: membership.track.id,
+        title: membership.displayTitle || membership.track.title,
+        favorite: false,
+        durationMs: membership.track.durationMs,
+      },
       { release: { id: release.id, title: release.title, year: release.originalYear, artist: release.mainArtist } },
     ),
     songNumber: membership.position,

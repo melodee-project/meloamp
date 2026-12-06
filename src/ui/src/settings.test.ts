@@ -12,6 +12,7 @@ import { RepeatMode } from './types/playback';
 describe('settings store', () => {
   test('returns defaults when nothing is stored', () => {
     expect(readUserSettings()).toEqual(DEFAULT_SETTINGS);
+    expect(readUserSettings().showCatalogStats).toBe(true);
   });
 
   test('repairs malformed JSON and partial payloads', () => {
@@ -34,6 +35,7 @@ describe('settings store', () => {
       repeatMode: 'sometimes',
       equalizerGains: [99, -99, 1],
       dashboardRecentLimit: 500,
+      showCatalogStats: 'yes',
       extra: 'ignored',
     });
 
@@ -46,7 +48,9 @@ describe('settings store', () => {
     expect(result.equalizerGains[1]).toBe(-12);
     expect(result.equalizerGains.slice(3)).toEqual([0, 0, 0]);
     expect(result.dashboardRecentLimit).toBe(100);
+    expect(result.showCatalogStats).toBe(true);
     expect('extra' in result).toBe(false);
+    expect(coerceUserSettings({ showCatalogStats: false }).showCatalogStats).toBe(false);
   });
 
   test('updateUserSettings merges instead of clobbering other owners', () => {

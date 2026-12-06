@@ -30,6 +30,14 @@ describe('UserSettings theme picker', () => {
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ theme: 'ocean' }));
   });
 
+  test('toggles the Dashboard catalog statistics setting', () => {
+    const { onChange } = setupUserSettings();
+
+    fireEvent.click(screen.getByRole('switch', { name: /catalog statistics/i }));
+
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ showCatalogStats: false }));
+  });
+
   test('restore defaults resets theme and mode', () => {
     const { onChange } = setupUserSettings({ ...DEFAULT_SETTINGS, theme: 'ocean', mode: 'light' });
 

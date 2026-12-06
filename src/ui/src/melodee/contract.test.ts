@@ -56,7 +56,7 @@ interface SchemaObject {
   oneOf?: SchemaObject[];
   $ref?: string;
   items?: SchemaObject;
-  enum?: string[];
+  enum?: (string | null)[];
 }
 
 interface Contract {
@@ -160,8 +160,12 @@ describe('wire types against the Melodee contract', () => {
         .filter((field) => Array.isArray(field.schema.enum) && field.declared)
         .map((field) => ({
           name: field.name,
-          missing: (field.schema.enum ?? []).filter((value) => !field.declared!.literals.includes(value)),
-          extra: field.declared!.literals.filter((value) => !field.schema.enum!.includes(value)),
+          missing: (field.schema.enum ?? []).filter(
+            (value) => value !== null && !field.declared!.literals.includes(value),
+          ),
+          extra: field.declared!.literals.filter(
+            (value) => !(field.schema.enum ?? []).includes(value),
+          ),
         }))
         .filter((field) => field.missing.length || field.extra.length);
       expect(enums, `${entry.name} does not match the contract's enum members`).toEqual([]);
@@ -181,6 +185,7 @@ const OPERATIONS: { route: string; path: string; methods: string[] }[] = [
   { route: 'releases', path: MELODEE_ROUTES.releases(), methods: ['get'] },
   { route: 'release', path: MELODEE_ROUTES.release('x'), methods: ['get'] },
   { route: 'tracks', path: MELODEE_ROUTES.tracks(), methods: ['get'] },
+  { route: 'randomTracks', path: MELODEE_ROUTES.randomTracks(), methods: ['get'] },
   { route: 'track', path: MELODEE_ROUTES.track('x'), methods: ['get'] },
   { route: 'trackStream', path: MELODEE_ROUTES.trackStream('x'), methods: ['get'] },
   { route: 'genres', path: MELODEE_ROUTES.genres(), methods: ['get'] },
@@ -205,6 +210,7 @@ const OPERATIONS: { route: string; path: string; methods: string[] }[] = [
   { route: 'recent', path: MELODEE_ROUTES.recent(), methods: ['get'] },
   { route: 'listeningStats', path: MELODEE_ROUTES.listeningStats(), methods: ['get'] },
   { route: 'catalogStats', path: MELODEE_ROUTES.catalogStats(), methods: ['get'] },
+  { route: 'userStateExport', path: MELODEE_ROUTES.userStateExport(), methods: ['get'] },
   { route: 'playlists', path: MELODEE_ROUTES.playlists(), methods: ['get', 'post'] },
   { route: 'playlist', path: MELODEE_ROUTES.playlist('x'), methods: ['get', 'put', 'delete'] },
   { route: 'playlistEntries', path: MELODEE_ROUTES.playlistEntries('x'), methods: ['post'] },

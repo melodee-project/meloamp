@@ -33,12 +33,17 @@ describe('BrowseAlbums', () => {
   test('renders page title', async () => {
     renderWithProviders(<BrowseAlbums />);
     await testUtils.waitFor(() => {
-      expect(screen.getByText('Albums')).toBeInTheDocument();
+      expect(screen.getByText('Releases')).toBeInTheDocument();
     });
   });
 
-  test('renders album list', async () => {
+  test('renders the Release list with track totals and lengths', async () => {
     renderWithProviders(<BrowseAlbums />);
     expect(await screen.findByText('Album One')).toBeInTheDocument();
+    expect(screen.getByText(/2 tracks/)).toBeInTheDocument();
+    expect(screen.getByText(/6:20/)).toBeInTheDocument();
+    expect(screen.getByText(/3 tracks/)).toBeInTheDocument();
+    expect(screen.getByText(/9:20/)).toBeInTheDocument();
+    expect(screen.queryByText(/0 track/i)).not.toBeInTheDocument();
   });
 });

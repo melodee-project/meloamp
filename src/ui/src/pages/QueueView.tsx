@@ -116,7 +116,7 @@ export default function QueueView() {
 
   // Handle remove with undo snackbar
   const handleRemove = (index: number) => {
-    const songTitle = queue[index]?.title || 'Song';
+    const songTitle = queue[index]?.title || 'Track';
     removeFromQueue(index);
     
     // Clear any existing timeout
