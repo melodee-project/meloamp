@@ -1,413 +1,315 @@
-# MeloAmp
+<p align="center">
+  <img src="docs/assets/readme/logo.png" alt="MeloAmp" width="160">
+</p>
 
-![MeloAmp Logo](graphics/logo.png)
+<h1 align="center">MeloAmp</h1>
 
-**MeloAmp** is a cross-platform desktop music client for the [Melodee](https://melodee.org) API. It uses:
+<p align="center">
+  <strong>A desktop client for your self-hosted Melodee music library.</strong><br>
+  Browse Releases and Artists, play Tracks, build playlists, and keep your listening history in a fast, native-feeling Electron app.
+</p>
 
-- React 19 + MUI 9 frontend built with Vite
-- Electron + Express shell
-- Zustand for UI state
-- React Router + i18n + Material theming
+<p align="center">
+  <a href="https://github.com/melodee-project/meloamp/releases"><img src="https://img.shields.io/github/v/release/melodee-project/meloamp?style=flat-square&label=release" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/melodee-project/meloamp?style=flat-square" alt="MIT License"></a>
+  <a href="#requirements"><img src="https://img.shields.io/badge/node-%3E%3D22.12-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node.js 22.12 or newer"></a>
+  <a href="#requirements"><img src="https://img.shields.io/badge/platform-Linux%20%7C%20Windows%20%7C%20macOS-4c566a?style=flat-square" alt="Linux, Windows, and macOS"></a>
+  <a href="src/ui/package.json"><img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React 19"></a>
+  <a href="src/electron/package.json"><img src="https://img.shields.io/badge/Electron-45-47848F?style=flat-square&logo=electron&logoColor=white" alt="Electron 45"></a>
+</p>
 
-It targets Linux, Windows, and macOS.
+<p align="center">
+  <a href="#features">Features</a> ·
+  <a href="#requirements">Requirements</a> ·
+  <a href="#install">Install</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#development">Development</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#limitations">Limitations</a>
+</p>
 
----
+<p align="center">
+  <img src="docs/assets/readme/demo.gif" alt="MeloAmp Dashboard, Releases, Release detail, and My Library screens" width="100%">
+</p>
 
-## Table of Contents
+<p align="center"><sub>Dashboard → Releases → Release detail → My Library, captured from the real UI against a local synthetic Melodee catalog.</sub></p>
 
-- [Repository structure](#repository-structure)
-- [Features](#features)
-- [Prerequisites](#prerequisites)
-- [Developer onboarding](#developer-onboarding)
-- [Local development workflows](#local-development-workflows)
-- [Build and packaging](#build-and-packaging)
-- [Testing and coverage](#testing-and-coverage)
-- [Application architecture](#application-architecture)
-- [Configuration notes](#configuration-notes)
-- [Troubleshooting](#troubleshooting)
-- [Contributing](#contributing)
-- [License](#license)
-- [Contact](#contact)
+## What is MeloAmp?
 
-> Note: This project is intended to run with Yarn 4 and uses a monorepo layout with two independent package folders.
+MeloAmp is a desktop client for [Melodee](https://melodee.org), a self-hosted music server. It talks to Melodee's native `/api/v1` contract through a loopback relay, so the renderer never makes cross-origin requests and never puts a credential in a stream URL.
 
----
+It is a client, not a server: you need a running Melodee instance with your music already ingested. There is no offline mode, local-file playback, or bundled catalog.
 
-## Repository structure
-
-```text
-src/
-  ui/       # React 19 + MUI 9 + Zustand app (Vite)
-  electron/  # Electron main process + preload + package/build config
-scripts/    # Build scripts and quality gates (check.py / do-prechecks.py)
-AGENTS.md  # Local development and architecture instructions
-```
-
-There is no shared workspace root config.
-
----
+MeloAmp is built with **React 19**, **MUI 9**, **TypeScript**, **Vite 8**, **Zustand**, and **Electron 45**. Linux, Windows, and macOS packages are produced with Electron Builder; the Linux AppImage/tar.gz path is also available as a local script.
 
 ## Features
 
-- 🎵 Stream music from a Melodee server
-- 🖼️ Browse by artist, album, playlist, and songs
-- 🎚️ Playback queue with shuffle/repeat and queue actions
-- ✅ Save to playlist and playlist management
-- ⭐ Star and rate tracks, then play next / add to queue
-- 🎛️ Equalizer and playback preferences
-- 🌈 Theme system with multiple visual themes and high-contrast options
-- 🌍 i18n with 9 locales
-- 🔒 JWT auth flow
-- 📦 Linux/Windows/macOS packaging via electron-builder
-- 🖥️ Electron shell with optional MPRIS on Linux
-- ♻️ Scrobbling support and tray controls
-- ♿ Keyboard and media controls support
+**Browse and discover**
+- Dashboard with instance-wide catalog totals, pinned Artists and Releases, recent Artists/Releases, and your playlists.
+- Release, Artist, Track, and Genre browsers with cursor-paged lists.
+- Release pages with track positions and per-Track durations.
+- Search, advanced MQL search, curated charts, recommendations, and history.
+- Artist, Release, and Track detail pages with listener controls for favorite, rating, dislike, and pin.
 
----
+**Library and playback**
+- Persistent queue with add-next, add-last, reorder, remove, shuffle, and repeat.
+- Full-screen player with seek, volume, queue, media-session metadata, and an optional 6-band equalizer.
+- My Library with **Play Statistics** (plays, hours, unique Artists/Releases) and **My Statistics** (liked, disliked, pinned, and rated counts, most-played Artists/Releases, and playlist totals).
+- Static, dynamic, and smart playlists; M3U import/export; add-to-playlist from cards.
+- Qualified play reporting to the server, with the account's listening history shown in History.
+- Public share links with expiry, revocation, and scoped recipient playback.
 
-## Prerequisites
+**Desktop integration**
+- System tray, media keys, and MPRIS on Linux when a D-Bus session bus is available.
+- Auto-updater in packaged builds.
+- Persistent artwork caching that honors the server's cache headers.
+- Explicit per-server trust for self-signed certificates, with subject/issuer/fingerprint shown before trust.
+- 18 locally stored themes, light/dark mode, high contrast, font scaling, and 9 UI locales.
 
-- Node.js 22.12+ (CI uses Node 22)
-- Yarn 4.x (repo enforces this via `packageManager` in the root `package.json`)
-  - `yarn --version` should report `4.x`
-- `rsync` for Linux packaging script
-- `rpm-tools` / `fakeroot` / `libxcrypt-compat` on Linux builders as needed
-- Git
+## Requirements
 
-### Why Yarn 4
+- A **Melodee server** that publishes the native `/api/v1` contract and supports the OAuth 2.0 device authorization grant. The server must be reachable from the machine running MeloAmp.
+- **Node.js 22.12+** and **Yarn 4.14.1** when building from source. The repository pins Yarn via `packageManager`; do not use npm in `src/ui` or `src/electron`.
+- **rsync** for `scripts/build-linux.sh` (Linux/macOS).
+- Optional: a D-Bus session bus for MPRIS, FUSE for running an AppImage, and Electron's system libraries for `yarn test:cache`.
 
-This project is now using Yarn 4 across `src/ui` and `src/electron` with deterministic installs per package lockfile:
+The client is not offline-first and does not scan local folders. It displays what the Melodee server exposes.
 
-- `src/ui/yarn.lock`
-- `src/electron/yarn.lock` (generated from `src/electron/package.json`)
+## Install
 
-Enable Yarn 4 for this repo with:
+### Packages and releases
 
-```bash
+Check the [GitHub Releases page](https://github.com/melodee-project/meloamp/releases/latest) for attached Linux, Windows, or macOS artifacts. If a release does not include a package for your platform, use the source build below.
+
+The release workflow is configured to produce:
+
+| Platform | Formats |
+| --- | --- |
+| Linux | AppImage, `tar.gz` |
+| Windows | NSIS installer, portable, `zip` |
+| macOS | DMG, `zip` (x64 and arm64) |
+
+The workflow defines Windows and macOS package jobs on native runners; a successful `v*` tag run publishes the artifacts. The latest release may lag `main`. The documented local packaging path is Linux.
+
+### Build from source
+
+```sh
+git clone https://github.com/melodee-project/meloamp.git
+cd meloamp
 corepack enable
 corepack prepare yarn@4.14.1 --activate
+
+# Two independent packages, two lockfiles.
+(cd src/ui && yarn install)
+(cd src/electron && yarn install)
 ```
 
-Linux dependency examples:
+## Quick start
 
-- Arch/Manjaro: `sudo pacman -S --needed base-devel rpm-tools fakeroot libxcrypt-compat`
-- Ubuntu/Debian: `sudo apt-get update && sudo apt-get install -y rpm fakeroot libxcrypt-compat`
-- Fedora: `sudo dnf install -y rpm-build rpmdevtools fakeroot xz libxcrypt-compat`
+1. Start the app (or the UI dev server, below).
+2. Enter your Melodee server address, for example `https://music.example.net`. The app normalizes it to the server's `/api/v1` base.
+3. Approve the short device code on the server's own sign-in page.
+4. If the server presents a self-signed certificate, compare the subject, issuer, and SHA-256 fingerprint shown by MeloAmp with the server's certificate. Trust it only if they match.
+5. Browse to a Release and press play.
 
----
+MeloAmp never asks for a password. The credential is obtained through the device flow and handed to the loopback relay; it is not placed in media URLs.
 
-## Developer onboarding
+### Fast UI loop
 
-This section is intentionally detailed so a new contributor can get from clone to a running app in one pass.
-
-### 1) Clone and prepare the repository
-
-```bash
-cd /path/to/workspace
-git clone https://github.com/melodee/meloamp.git
-cd meloamp
-```
-
-### 2) Verify Node/Yarn toolchain
-
-Run this once per machine:
-
-```bash
-node -v
-yarn -v
-```
-
-- Required baseline: Node 22.12+, Yarn 4.x.
-- If `yarn -v` is not a 4.x version, run:
-
-```bash
-corepack prepare yarn@4.14.1 --activate
-```
-
-### 3) Install dependencies (package-by-package)
-
-Install frontend and Electron dependencies separately so each lockfile stays consistent:
-
-```bash
+```sh
 cd src/ui
 yarn install
+yarn start
+```
+
+Open [http://localhost:3000](http://localhost:3000). The app opens the Melodee server screen on first run; no API base URL environment variable is required.
+
+### Run the Electron shell
+
+The Electron shell serves a prebuilt UI from `src/electron/build` on `http://localhost:3001` (with `3000` and `8080` as fallbacks when occupied). Build the UI, sync it, then start Electron:
+
+```sh
+# Linux/macOS: build UI, sync, install Electron deps, skip packaging
+SKIP_PACKAGE=1 ./scripts/build-linux.sh
+cd src/electron
+yarn start
+```
+
+On Linux/macOS, or if you prefer explicit commands:
+
+```sh
+cd src/ui
+yarn install
+yarn build
+rsync -a --delete build/ ../electron/build/
+
 cd ../electron
 yarn install
-```
-
-Do **not** run install at the repo root.
-
-### 4) Confirm lockfiles were generated in place
-
-You should have:
-
-- `src/ui/yarn.lock`
-- `src/electron/yarn.lock`
-
-If you add/update dependencies, keep lockfile updates scoped to the package you changed.
-
-### 5) Start with the fastest local loop (UI work)
-
-```bash
-cd src/ui
 yarn start
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+On Windows, use Git Bash/WSL for `rsync`, or copy `src/ui/build` to `src/electron/build` with Explorer before starting Electron.
 
-If your API endpoint is not the default, set the env var before startup:
+## Development
 
-```bash
-REACT_APP_API_URL=http://host:4000 yarn start
+### Repository layout
+
+```text
+src/
+  ui/       React 19 + MUI 9 + Zustand frontend (Vite; tests with Vitest)
+  electron/ Electron main process, preload, relay, and Electron Builder config
+scripts/    build-linux.sh and the quality gates (check.py, do-prechecks.py)
+contracts/  vendored Melodee OpenAPI artifact
+design/     engineering notes, requirements, and roadmap
+AGENTS.md   contributor conventions and architecture rules
 ```
 
-### 6) Run desktop wrapper for integration checks
+There is no shared workspace root. Install and lock each package independently.
 
-When you need Electron parity:
-
-```bash
-cd src/ui
-yarn build
-cd ../electron
-yarn start
-```
-
-Electron serves the built frontend from `src/electron/build` through `http://localhost:3001`.
-
-### 7) API URL and auth quick-checks
-
-In your browser console while the UI is open:
-
-```js
-localStorage.setItem('serverUrl', 'http://your-api-host:4000/api/v1')
-localStorage.setItem('jwt', '<your-jwt-token>')
-location.reload()
-```
-
----
-
-## Local development workflows
-
-### UI-only development
-
-```bash
-cd src/ui
-yarn start
-```
-
-Useful debug helpers:
-
-```js
-localStorage.setItem('serverUrl', 'http://your-api-host:4000/api/v1')
-localStorage.setItem('jwt', '<your-jwt-token>')
-location.reload()
-```
-
-### Electron desktop testing
-
-Electron serves the prebuilt React output in `src/electron/build`.
-
-```bash
-cd src/ui
-yarn build
-cd ../electron
-yarn start
-```
-
-The app serves on `localhost:3001` with fallback ports if already in use.
-
-### Development API URL flow
-
-- `REACT_APP_API_URL` is read during React startup for API base URL overrides.
-- `localStorage.serverUrl` (set by frontend) also influences API routing and supports quick re-pointing between environments.
-
-### Test commands
+### Common commands
 
 From `src/ui`:
 
-```bash
-yarn test              # Vitest watch mode
-yarn test run          # single run
-yarn test:coverage     # single run + coverage thresholds
-yarn typecheck         # tsc --noEmit
-yarn lint              # eslint (flat config), zero warnings allowed
+```sh
+yarn start            # Vite dev server on :3000
+yarn build            # production build in src/ui/build
+yarn test             # Vitest watch mode
+yarn test run         # single test run
+yarn test:coverage    # single run + coverage thresholds
+yarn typecheck        # tsc --noEmit
+yarn lint             # ESLint, zero warnings
 ```
 
 From `src/electron`:
 
-```bash
-yarn test              # node --test helpers.test.js strings.test.js
+```sh
+yarn test             # node --test helpers, relay, and strings
+yarn test:cache       # Electron runtime artwork-cache test (needs system libs)
+yarn lint             # node --check for the main-process files
 ```
 
-### Pre-push checks
+From the repository root:
 
-Run the full gate sequence before pushing (whitespace, repo hygiene, i18n,
-Electron helpers, typecheck, lint, tests + coverage, production build):
-
-```bash
-python3 scripts/do-prechecks.py
-python3 scripts/do-prechecks.py --fast   # skip tests + build
+```sh
+python3 scripts/do-prechecks.py          # whitespace, repo, i18n, Electron, typecheck, lint, tests, build
+python3 scripts/do-prechecks.py --fast   # skip tests and production build
 python3 scripts/do-prechecks.py --audit  # include dependency audits (network)
 python3 scripts/check.py --list          # list individual gates
 ```
 
-Coverage output:
+Coverage thresholds are a ratchet in [src/ui/vite.config.ts](src/ui/vite.config.ts); raise them when adding tests, never lower them. The i18n gate requires every referenced key in `src/ui/src/locales/en.json`; other locales fall back to English and must not contain orphan keys.
 
-- `src/ui/coverage/lcov-report/index.html`
-- `src/ui/coverage/lcov.info`
-- `src/ui/coverage/coverage-summary.json`
+### Build and package
 
-Coverage thresholds (global plus per-file floors for `api.ts`, `queueStore.ts`,
-`settings.ts`, `storage.ts`, `themes/registry.ts`, and `utils/`) are enforced by
-`yarn test:coverage`. They are a ratchet: raise them when adding tests.
+Linux packaging is driven by [scripts/build-linux.sh](scripts/build-linux.sh):
 
-For CI parity use the immutable install command:
-
-```bash
-cd src/ui
-yarn install --immutable
+```sh
+./scripts/build-linux.sh                 # AppImage + tar.gz -> src/electron/dist/
+CLEAN=1 ./scripts/build-linux.sh        # clean dist/build first
+SKIP_PACKAGE=1 ./scripts/build-linux.sh # build + sync Electron assets, no packaging
 ```
 
-Use this instead of a regular install when you specifically want to enforce lockfile exactness:
+Cross-platform Electron Builder commands, from `src/electron`:
 
-```bash
-cd src/electron
-yarn install --immutable
+```sh
+yarn electron-builder --linux AppImage tar.gz --publish never
+yarn electron-builder --win nsis portable zip --publish never
+yarn electron-builder --mac dmg zip --publish never
 ```
 
-### Useful maintenance commands
+Code signing and notarization use the standard Electron Builder environment variables (`CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`). Unsigned local builds work but trigger OS warnings.
 
-If you add or update dependencies, run the package-level install and commit the updated lockfile:
+### CI
 
-```bash
-cd src/ui      # or src/electron
-yarn install
+The GitHub Actions workflow is [.github/workflows/build.yml](.github/workflows/build.yml). It runs static gates and the dependency audit, UI tests with coverage, a Vite build, and Linux/Windows/macOS package jobs. On a successful `v*` tag run, it publishes the artifacts to a GitHub Release. See the [Actions tab](https://github.com/melodee-project/meloamp/actions/workflows/build.yml) for the current run status.
+
+### Dependency and test notes
+
+- Install with `yarn install --immutable` when you want CI-style lockfile enforcement.
+- The UI uses Vitest + React Testing Library with helpers in `src/ui/src/test/`. Call `setupApiMock()`/`cleanupApiMock()` around mocked API tests and let in-flight requests settle.
+- The Electron relay and pure helpers are tested with Node's test runner; `yarn test:cache` covers artwork caching against an isolated fixture server.
+- Security-sensitive dependency pins live in each package's `resolutions`. The committed Yarn patches in each package's `.yarn/patches` directory adapt `node-gyp` and `@electron/asar` to the patched `tar`/`glob` releases; keep them when refreshing dependencies.
+
+## Architecture
+
+MeloAmp keeps all network traffic same-origin:
+
+```mermaid
+flowchart LR
+  Renderer["React renderer<br/>(src/ui)"] -->|"/relay/api/v1/*"| Relay["Loopback relay<br/>(src/electron/melodeeRelay.js<br/>or Vite dev plugin)"]
+  Relay -->|"HTTPS + bearer"| Melodee["Melodee server<br/>/api/v1"]
+  Melodee -->|"audio + metadata"| Relay
+  Relay -->|"same-origin response"| Renderer
 ```
 
-Use immutable installs for CI and fresh-checkout checks.
+- **Renderer:** the entire UI in `src/ui`; it never contacts Melodee directly.
+- **Relay:** runs in the Electron main process and in `vite dev`; forwards only to the configured server, injects the stored bearer for header-less media requests, and refuses cross-origin or unsafe targets.
+- **Build flow:** `src/ui` builds to `src/ui/build`; the Linux script syncs it to `src/electron/build`; the Express shell serves it from `localhost:<port>`.
+- **Sign-in:** OAuth 2.0 Device Authorization Grant. The device code is polled, the resulting bearer is stored locally and handed to the relay, and sign-out revokes it.
+- **Artwork:** relayed through the same origin, cached by Chromium using the server's `ETag`/`Last-Modified`/`Cache-Control` headers.
 
----
+More detail: [src/ui/src/melodee/README.md](src/ui/src/melodee/README.md).
 
-## Build and packaging
+## Configuration and data
 
-### Production Linux build
+- **Server:** entered in the app and stored as `melodee.serverUrl` in local storage. Changing it clears the per-server certificate trust decision.
+- **Credential:** `melodee.deviceToken` and `melodee.tokenExpiresAtMillis`; the relay also keeps the bearer for media requests. The token never appears in a URL.
+- **Settings:** theme, language, playback preferences, equalizer gains, and the dashboard catalog-stats visibility switch use the single merge-based writer in `src/ui/src/settings.ts`.
+- **Themes and equalizer presets:** stored locally in the app.
+- **Packaged-app diagnostics:** set `MELOAMP_DEBUG_CONSOLE=1` to enable DevTools in a packaged build.
+- **Optional device client id:** `VITE_MELODEE_CLIENT_ID` overrides the default `meloamp` client id at build time.
 
-```bash
-./scripts/build-linux.sh
-```
+## Screenshots
 
-Artifact names include the OS and architecture
-(`MeloAmp-<version>-linux-x64.AppImage`, ...); Windows installer and portable
-builds have distinct names so releases never overwrite each other.
+### Release detail
 
-Optional variants:
+![MeloAmp Release detail with Track list, durations, and favorite, rating, dislike, and pin controls](docs/assets/readme/release-detail.png)
 
-- `CLEAN=1 ./scripts/build-linux.sh` to force a clean build
-- `SKIP_PACKAGE=1 ./scripts/build-linux.sh` to run UI+Electron sync only (no packaging)
+### My Library
 
-Artifacts are written to:
+![MeloAmp My Library with Play Statistics and My Statistics cards](docs/assets/readme/my-library.png)
 
-- `src/electron/dist/`
+The captures above use a local synthetic catalog with fictional Artists and Releases; no personal data or production server is shown.
 
-Packages configured in Electron config:
+## Limitations
 
-- Linux: AppImage, tar.gz
-- Windows: nsis installer, portable, zip
-- macOS: dmg, zip (x64 + arm64) with hardened runtime
+MeloAmp deliberately exposes only what the Melodee native API supports:
 
-Code signing/notarization is driven by the standard electron-builder
-environment variables (`CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`,
-`APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`); unsigned local builds still
-work but trigger OS warnings.
-
-### Build for other OSes
-
-Use electron-builder commands from `src/electron`:
-
-```bash
-cd src/electron
-yarn electron-builder --linux AppImage tar.gz
-
-yarn electron-builder --win nsis portable zip
-
-yarn electron-builder --mac dmg zip
-```
-
-### CI reference and expected outcomes
-
-GitHub Actions is defined in `.github/workflows/build.yml` and does:
-
-1. Run UI tests with coverage
-2. Build UI
-3. Build Linux / Windows / macOS Electron packages
-4. On tags `v*`, publish GitHub release artifacts
-
----
-
-## Application architecture
-
-### Frontend (React)
-
-- Location: `src/ui`
-- State: Zustand stores (`src/ui/src/queueStore.ts`), not Redux/context for app state
-- Themes: MUI theme map in `src/ui/src/themes/`
-- i18n: `react-i18next`, locale resources under `src/ui/src/locales/`
-- Testing: Vitest + React Testing Library, `src/ui/src/test` helpers
-
-### Electron shell
-
-- Location: `src/electron`
-- Serves `src/electron/build` via local Express server (default port 3001)
-- IPC bridge is exposed in `src/electron/preload.js`
-- MPRIS, tray, global media shortcuts and auto-updater are handled in main process
-- New IPC channels must also be added to allowlists in preload
-
-### Data and runtime expectations
-
-- Queue and playback preferences are persisted to `localStorage`.
-- MPRIS requires D-Bus session bus on Linux.
-- DevTools are disabled in packaged builds.
-- Set `MELOAMP_DEBUG_CONSOLE=1` for devtools in packaged app sessions.
-
----
-
-## Configuration notes
-
-- Theme, equalizer, and playback settings are managed in app UI and persisted in local storage through the single merge-based writer in `src/ui/src/settings.ts`.
-- Supported locales are configured under `src/ui/src/locales/`. `en.json` is complete and enforced by prechecks; other locales fall back to English until translated.
-- **Authentication:** MeloAmp uses the Melodee device authorization grant (OAuth 2.0 device flow). The app shows a short user code, you approve it on the server's own sign-in page, and the resulting bearer credential is handed to the loopback relay. A stored credential is kept by the Electron main process encrypted with the OS keychain; the renderer never sees a password and no credential is ever put in a URL. Signing out revokes the credential at the server.
-- **Self-signed certificates:** a self-hosted server whose TLS certificate does not verify is reported with its subject, issuer and SHA-256 fingerprint. MeloAmp continues only if you explicitly trust that certificate for that address; changing the server address clears the decision.
-- Use `localStorage` values with care when switching environments.
+- **No offline mode or local-file playback.** A reachable Melodee server is required.
+- **No music-request workflow, external artist lookup, remote playback-backend API, server-hosted theme packs, or equalizer-preset API.** Those screens explain the limitation or use local functionality.
+- **My Library's Artist/Release filter tabs currently show a notice.** Favorite, rating, dislike, and pin controls are available on the corresponding Artist, Release, and Track detail pages.
+- **Account administration and playlist artwork** are managed in Melodee's web administration interface; device sign-ins do not bypass interactive authorization requirements.
+- **Charts depend on server-curated data.** An empty chart list is a server-content issue, not a client error.
+- **Release/Track totals and Track positions** are read from the server summary fields; a server that omits them shows no invented zero values.
+- **The latest GitHub release may lag `main`.** Build from source for unreleased changes.
 
 ## Troubleshooting
 
-- **Node/yarn mismatch**: ensure `yarn -v` is Yarn 4.x.
-- **Port conflicts**: Electron static server tries fallback ports if `3001` is occupied.
-- **Linux packaging failures**: run `CLEAN=1` and confirm Linux build dependencies are installed.
-- **Yarn immutable install fails** with lockfile errors after dependency changes: run `yarn install` in that package to refresh the lockfile.
-- **Prechecks fail on a missing translation key**: add the key to `src/ui/src/locales/en.json`; other locales fall back to English.
-- **Prechecks fail on hardcoded UI text**: route the string through `t()` (`scripts/check.py i18n` detects plain JSX text).
-- **MPRIS not available on Linux**: requires D-Bus session bus (`DBUS_SESSION_BUS_ADDRESS` should be set by desktop session).
-- **Desktop app cannot connect to the server**: if the setup screen shows *The server's certificate is not trusted*, compare the subject, issuer and fingerprint with your server's certificate and trust it only if they match. Otherwise check the address and that the server is listening; the request comes from the Electron main process (through the loopback relay), so a browser that already accepted the certificate can still reach a TLS problem the app reports.
-- **Fedora AppImage issues**: use `--gtk-version=3` when needed.
-
----
+- **Node/Yarn mismatch:** use Node 22.12+ and Yarn 4.14.1 (`corepack prepare yarn@4.14.1 --activate`).
+- **Port conflicts:** Vite uses `3000`; the Electron shell tries `3001`, `3000`, then `8080`.
+- **Server unreachable:** confirm the URL and that the server is running. The probe reads the public `/auth/capabilities` document before sign-in.
+- **Certificate not trusted:** compare the subject, issuer, validity, and SHA-256 fingerprint on the setup screen with the server certificate. Trust only if they match; changing the server address clears the decision.
+- **MPRIS unavailable:** it needs a D-Bus session bus (`DBUS_SESSION_BUS_ADDRESS`). It is disabled when the bus is absent.
+- **Fedora AppImage:** try `--gtk-version=3` if the AppImage fails to start.
+- **Immutable install fails after dependency changes:** run `yarn install` in the affected package and commit the updated lockfile.
+- **Prechecks fail on i18n:** add the key to `src/ui/src/locales/en.json`; other locales fall back to English.
+- **Prechecks fail on hardcoded UI text:** route the string through `t()`.
 
 ## Contributing
 
-1. Fork and create a feature branch
-2. Keep changes scoped and aligned with existing architecture (`zustand`, i18n, Material-UI patterns)
-3. Run `python3 scripts/do-prechecks.py` before opening a PR
-4. Prefer small, reviewable commits
+1. Fork the repository and create a focused branch.
+2. Keep the existing architecture: Zustand for app state, the single settings writer, `react-i18next` for user-visible strings, and the native API client in `src/ui/src/melodee/`.
+3. Run `python3 scripts/do-prechecks.py` before opening a pull request.
+4. Update tests and the relevant documentation when behavior changes.
 
----
+Read [AGENTS.md](AGENTS.md) for the full conventions, including i18n, settings, IPC, theming, and dependency rules. The [design](design/) directory contains engineering notes and the [roadmap](design/ROADMAP.md); roadmap items are plans, not shipped commitments.
+
+For security-sensitive reports, email [info@melodee.org](mailto:info@melodee.org) rather than opening a public issue.
 
 ## License
 
-This project is licensed under the [MIT License](LICENSE).
-
----
+MIT. See [LICENSE](LICENSE).
 
 ## Contact
 
-For support or questions: [info@melodee.org](mailto:info@melodee.org)
+[info@melodee.org](mailto:info@melodee.org) · [GitHub Issues](https://github.com/melodee-project/meloamp/issues)
