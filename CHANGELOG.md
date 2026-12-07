@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-06
+
 ### Added
 - **Listener statistics in My Library.** The page now has **Play Statistics**
   (plays, hours, distinct Artists, distinct Releases) and a **My Statistics**
@@ -59,6 +61,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   headings, cards, empty states, import/export summaries, search labels and the
   nine shipped locales use the Melodee rewrite vocabulary. Internal API model
   names and URL paths are unchanged.
+- **Version 2.0.0.** The major bump marks the move to Melodee's native CMA
+  catalog API and the Release/Track vocabulary in the UI. Both packages
+  (`src/ui`, `src/electron`) report `2.0.0`; they share a single version number
+  since 1.3.0.
 
 ### Fixed
 - **Release detail Tracks show their real duration** instead of `--:--`, and
@@ -142,6 +148,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Media keys, tray controls, and MPRIS use the preload bridge's payload-only callbacks.
 - Search inputs stay editable on the search page; canceled requests cannot restore stale results or queries.
 - Expired sessions and logout display the login form immediately, including on the dashboard.
+- **Signing out forgets the selected server so another one can be chosen.** Log
+  out dropped the device credential but kept the server address, so the gate
+  immediately requested a new code for the server the user had just left and
+  offered no way back to server selection. Sign-out now revokes the device
+  credential at the server, forgets the server selection and its certificate
+  decision, and returns to the server step. A lost or expired credential still
+  returns to sign-in for the same server.
 - Queue additions, removals, ratings, and played flags survive disabling shuffle. Undo keeps a valid current track and preserves shuffle order.
 - M3U imports resolve library IDs or artist/title/album metadata, preserve repeated entries, and report unmatched tracks. Empty matches no longer create empty playlists; exports include song IDs for reliable round trips.
 
