@@ -67,7 +67,7 @@ describe('App Authentication', () => {
     expect(screen.queryByRole('banner')).not.toBeInTheDocument();
   });
 
-  test('signing out from the connection page returns to the sign-in step', async () => {
+  test('signing out from the connection page forgets the server and returns to server selection', async () => {
     setupAuthenticatedUser();
     window.history.replaceState({}, '', '/melodee');
     render(<App />);
@@ -75,8 +75,34 @@ describe('App Authentication', () => {
     const signOut = await screen.findByRole('button', { name: /sign out/i });
     fireEvent.click(signOut);
 
-    expect(await screen.findByText(/sign in to melodee/i)).toBeInTheDocument();
+    // Signing out is also a "leave this server": the gate must not hold the old
+    // address, otherwise it would start a new device grant for it immediately.
+    expect(await screen.findByText(/which melodee server/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/server address/i)).toHaveValue('');
+    expect(localStorage.getItem('melodee.serverUrl')).toBeNull();
     expect(isAuthenticated()).toBe(false);
+    expect(screen.queryByRole('banner')).not.toBeInTheDocument();
+  });
+
+  test('signing out from the sidebar allows choosing a different server', async () => {
+    setupAuthenticatedUser();
+    render(<App />);
+
+    await screen.findByRole('banner');
+    fireEvent.click(screen.getByRole('button', { name: /log out/i }));
+
+    const address = await screen.findByLabelText(/server address/i);
+    expect(address).toHaveValue('');
+    expect(localStorage.getItem('melodee.serverUrl')).toBeNull();
+    expect(isAuthenticated()).toBe(false);
+
+    // The fresh selection is a real choice, not the old address re-applied.
+    fireEvent.change(address, { target: { value: 'https://another.example.test' } });
+    fireEvent.click(screen.getByRole('button', { name: /connect/i }));
+
+    expect(await screen.findByText(/sign in to melodee/i)).toBeInTheDocument();
+    expect(screen.getByText(/another\.example\.test/)).toBeInTheDocument();
+    expect(localStorage.getItem('melodee.serverUrl')).toBe('https://another.example.test/');
   });
 
   test('a server url the relay rejects keeps the app on the server step', async () => {

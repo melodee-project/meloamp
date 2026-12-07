@@ -143,6 +143,30 @@ export function onServerChanged(listener: () => void): () => void {
   return () => window.removeEventListener(SERVER_CHANGED_EVENT, listener);
 }
 
+/**
+ * Forget the configured server, returning the app to server selection.
+ *
+ * A device credential belongs to exactly one server, so signing out drops both:
+ * leaving the address behind would send the next sign-in straight back to the
+ * server the user just left, with no way to choose a different one. The
+ * certificate decision is forgotten with it — that decision was made for the
+ * server being left, and a fresh sign-in must not inherit it.
+ *
+ * The relay keeps its own copy of the target until the next `configureServer`.
+ * That is deliberate: the sign-out revoke call still has to reach the server it
+ * is revoking against, and with no stored URL the app issues no other request.
+ */
+export function clearServerSelection(): void {
+  try {
+    localStorage.removeItem(SERVER_URL_STORAGE_KEY);
+    localStorage.removeItem(SERVER_TRUST_STORAGE_KEY);
+  } catch {
+    /* Storage is unavailable (private mode); the relay holds the target for this run. */
+  }
+  lastCapabilities = null;
+  window.dispatchEvent(new Event(SERVER_CHANGED_EVENT));
+}
+
 /** Mirror of the relay's own base URL policy, so the UI can explain rejection. */
 export function looksLikeServerUrl(raw: string): boolean {
   try {

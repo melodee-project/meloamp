@@ -13,12 +13,23 @@
  * - the **pending sign-in**: a device code that survives a window reload keeps
  *   polling instead of issuing a second code.
  *
+ * `signOutAndForgetServer()` is the one action that spans both stores; it lives
+ * here, above them, because neither the session nor the server module may depend
+ * on the other.
+ *
  * Nothing here renders UI; see `components/MelodeeGate.tsx`.
  */
 
 import { syncSessionToRelay } from './http';
-import { isAuthenticated, onSessionChanged, resumeSignIn } from './session';
-import { getServerBaseUrl, probeServer, syncServerToRelay } from './server';
+import {
+  clearSession,
+  getAccessToken,
+  isAuthenticated,
+  onSessionChanged,
+  resumeSignIn,
+  revokeDeviceCredential,
+} from './session';
+import { clearServerSelection, getServerBaseUrl, probeServer, syncServerToRelay } from './server';
 
 let started = false;
 
@@ -38,4 +49,27 @@ export function initMelodee(): void {
     // the defaults if this fails.
     if (isAuthenticated()) void probeServer();
   });
+}
+
+/**
+ * Sign out of the configured server and forget which server it was.
+ *
+ * A credential belongs to one server, so signing out must return the app to
+ * server selection rather than to a sign-in for the server being left: the
+ * user may be switching accounts *or* hosts, and an automatic grant against
+ * the old host would also be a credential they never asked for.
+ *
+ * Both local decisions are dropped before the revoke round trip, in one tick:
+ * the gate reacts to each store separately, so an `await` between them would
+ * leave a window where the credential is gone but the server is still selected —
+ * exactly the state that starts a new device grant. The token to revoke is
+ * captured first; the revoke itself only has to reach the relay, which still
+ * holds the target, and a failure never keeps the user signed in.
+ */
+export async function signOutAndForgetServer(): Promise<{ revoked: boolean }> {
+  const token = getAccessToken();
+  clearServerSelection();
+  clearSession();
+  const revoked = token ? await revokeDeviceCredential(token) : false;
+  return { revoked };
 }

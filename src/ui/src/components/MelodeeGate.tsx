@@ -69,7 +69,16 @@ export default function MelodeeGate({ children }: MelodeeGateProps) {
 
   React.useEffect(() => {
     initMelodee();
-    return onServerChanged(() => setUrl(getServerBaseUrl() ?? ''));
+    return onServerChanged(() => {
+      const nextUrl = getServerBaseUrl() ?? '';
+      setUrl(nextUrl);
+      if (nextUrl) return;
+      // The server was forgotten (a sign-out): nothing behind the gate renders
+      // without one, and no sign-in may start against the address just left.
+      setStage('server');
+      setFailure(null);
+      setError(null);
+    });
   }, []);
 
   const syncSession = React.useCallback(() => {
@@ -113,12 +122,22 @@ export default function MelodeeGate({ children }: MelodeeGateProps) {
   React.useEffect(() => {
     let cancelled = false;
     void (async () => {
-      if (!getServerBaseUrl()) {
+      const target = getServerBaseUrl();
+      if (!target) {
         if (!cancelled && !isAuthenticated()) setStage('server');
         return;
       }
       const probe = await probeServer();
       if (cancelled) return;
+      // The probe takes a round trip, so the selection can move underneath it.
+      // A forgotten server means its answer — and the device grant it would
+      // start — describes a server the user has just signed out of.
+      const current = getServerBaseUrl();
+      if (!current) {
+        setStage('server');
+        return;
+      }
+      if (current !== target) return;
       if (!probe.ok) {
         if (!isAuthenticated()) {
           setFailure({ reason: probe.reason, certificate: probe.certificate });

@@ -24,8 +24,10 @@ import {
   getServerBaseUrl,
   getStoredServerTrust,
   probeServer,
+  SERVER_CHANGED_EVENT,
   setStoredServerBaseUrl,
 } from './server';
+import { signOutAndForgetServer } from './index';
 import { MELODEE_ROUTES } from './routes';
 import {
   DEVICE_CLIENT_ID,
@@ -549,6 +551,52 @@ describe('signOut', () => {
     localStorage.setItem('melodee.tokenExpiresAtMillis', String(Date.now() - 1));
     await expect(signOut()).resolves.toEqual({ revoked: false });
     expect(relay.api).toEqual([]);
+  });
+});
+
+describe('signOutAndForgetServer', () => {
+  const configure = (trusted = false) => {
+    localStorage.setItem('melodee.serverUrl', 'https://melodee.example.test/');
+    if (trusted) localStorage.setItem('melodee.allowUntrustedCertificate', 'true');
+    localStorage.setItem('melodee.deviceToken', 'bearer-abc');
+    localStorage.setItem('melodee.tokenExpiresAtMillis', String(Date.now() + 60_000));
+  };
+
+  it('forgets the credential, the server and the trust decision made for it', async () => {
+    installRelay({ 'DELETE /auth/automation-tokens/self': () => json(200, { revoked: true }) });
+    configure(true);
+    const seenServers: string[] = [];
+    const listener = () => seenServers.push(getServerBaseUrl() ?? 'none');
+    window.addEventListener(SERVER_CHANGED_EVENT, listener);
+
+    await expect(signOutAndForgetServer()).resolves.toEqual({ revoked: true });
+    window.removeEventListener(SERVER_CHANGED_EVENT, listener);
+
+    expect(getServerBaseUrl()).toBeNull();
+    expect(getStoredServerTrust()).toBe(false);
+    expect(isAuthenticated()).toBe(false);
+    // The revoke still reached the server the credential was issued for: the
+    // token is captured before the local state is dropped, and the relay keeps
+    // the target the user just left long enough to answer.
+    expect(relay.api.at(-1)).toMatchObject({
+      path: '/relay/api/v1/auth/automation-tokens/self',
+      method: 'DELETE',
+      headers: { authorization: 'Bearer bearer-abc' },
+    });
+    // One notification, and it answers "no server selected" so the gate cannot
+    // start a fresh device grant for the address being left.
+    expect(seenServers).toEqual(['none']);
+  });
+
+  it('returns to server selection even when the server cannot be reached', async () => {
+    installRelay({
+      'DELETE /auth/automation-tokens/self': () => Promise.reject(new TypeError('fetch failed')) as never,
+    });
+    configure();
+
+    await expect(signOutAndForgetServer()).resolves.toEqual({ revoked: false });
+    expect(getServerBaseUrl()).toBeNull();
+    expect(isAuthenticated()).toBe(false);
   });
 });
 

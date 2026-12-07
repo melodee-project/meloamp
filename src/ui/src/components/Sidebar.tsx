@@ -44,7 +44,7 @@ import {
   AccountCircle as ProfileIcon,
 } from '@mui/icons-material';
 import { useTranslation } from 'react-i18next';
-import { clearSession } from '../melodee/session';
+import { signOutAndForgetServer } from '../melodee';
 import { User } from '../apiModels';
 import { activeNavItemSx, drawerPaperSx } from '../themes/chrome';
 
@@ -86,7 +86,9 @@ export default function Sidebar({ user, isOpen, onToggle, avatarRevision = 0 }: 
   );
 
   const handleLogout = () => {
-    clearSession();
+    // Forgets the credential and the server it belonged to, so the gate returns
+    // to server selection instead of signing straight back into the old host.
+    void signOutAndForgetServer();
   };
 
   const toggleSection = (sectionId: string) => {

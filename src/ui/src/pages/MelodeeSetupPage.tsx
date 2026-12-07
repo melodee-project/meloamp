@@ -29,6 +29,7 @@ import {
   onServerChanged,
   probeServer,
 } from '../melodee/server';
+import { signOutAndForgetServer } from '../melodee';
 import type { WireCapabilities } from '../melodee/wire';
 import ServerConnectionError, { type ServerConnectionFailure } from '../components/ServerConnectionError';
 
@@ -202,10 +203,7 @@ export default function MelodeeSetupPage() {
           </Button>
           <Button
             color="warning"
-            onClick={() => {
-              clearSession();
-              setNotice({ severity: 'info', text: t('melodee.notSignedIn') });
-            }}
+            onClick={() => void signOutAndForgetServer()}
             disabled={!signedIn}
           >
             {t('melodee.signOut')}
