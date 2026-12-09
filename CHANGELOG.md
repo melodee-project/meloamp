@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Search uses one debounce instead of two.** The app bar and the search page
+  shared a 200 ms navigation timer and a 350 ms request timer, so a query could
+  navigate, reset the page timer, and issue requests for terms the user had
+  already replaced. A single settled-value debounce now drives both the URL and
+  the results. A timer that was in flight when the URL changed can no longer
+  commit the superseded term, and a character typed immediately after clearing
+  the field is preserved.
+- **My Library song rows show their Artist and Release.** The native list
+  endpoints (`/favorites` and `/mql/execute`) return bare Track summaries with
+  no Artist or Release, so every filter rendered "Unknown Artist". Each row now
+  resolves its primary Artist credit and canonical Release membership from
+  `GET /tracks/{id}`, with a session cache and at most six concurrent requests;
+  a failed detail leaves the bare row instead of failing the page.
+- **My Library Albums and Artists tabs are implemented.** Artist likes and
+  ratings read `/favorites/artists` and `/ratings/artists`; Release ratings read
+  `/ratings/releases` (Top Rated asks for 4+). The API has no Release-favorites
+  or dislike list, so those tabs page the ids from `/user-state/export` and
+  resolve them through the Release/Artist detail endpoints with the same bounded,
+  cached reads used for tracks. The "not available in this view yet" message is
+  gone.
+- **A development build no longer repoints the installed app's server.** The
+  unpackaged shell and the packaged app shared Electron's `userData` directory
+  and its `http://localhost:3001` localStorage, so signing a dev build into a
+  different Melodee server silently replaced the installed app's server and
+  device credential. Development runs now use `meloamp-dev` (override with
+  `MELOAMP_USER_DATA`), leaving the packaged profile intact.
+
 ## [2.0.0] - 2026-12-06
 
 ### Added

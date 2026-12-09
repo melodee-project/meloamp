@@ -89,6 +89,35 @@ export interface WireReleasePage {
   nextCursor?: string;
 }
 
+/** @schema RatedArtist */
+export interface WireRatedArtist {
+  id: string;
+  name: string;
+  rating: number;
+  ratedAtMillis: number;
+}
+
+/** @schema PageRatedArtist */
+export interface WireRatedArtistPage {
+  items: WireRatedArtist[];
+  nextCursor?: string;
+}
+
+/** @schema RatedRelease */
+export interface WireRatedRelease {
+  id: string;
+  title: string;
+  mainArtist: string;
+  rating: number;
+  ratedAtMillis: number;
+}
+
+/** @schema PageRatedRelease */
+export interface WireRatedReleasePage {
+  items: WireRatedRelease[];
+  nextCursor?: string;
+}
+
 /** @schema ReleaseDetail */
 export interface WireReleaseDetail {
   classification: string;

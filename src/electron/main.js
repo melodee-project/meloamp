@@ -22,6 +22,18 @@ const {
 } = require('./helpers');
 const { translate } = require('./strings');
 
+// A development shell and the packaged app serve the same origin
+// (http://localhost:3001), so if they share Electron's userData directory they
+// also share localStorage: signing a dev build into a local Melodee server
+// silently repoints the installed app at that server and replaces its device
+// credential. Keep the two profiles separate. MELOAMP_USER_DATA is an escape
+// hatch for intentionally inspecting a specific store.
+if (!app.isPackaged) {
+  const devUserData = process.env.MELOAMP_USER_DATA
+    || path.join(app.getPath('appData'), 'meloamp-dev');
+  app.setPath('userData', devUserData);
+}
+
 const LOOPBACK_HOST = '127.0.0.1';
 
 /** Translate a main-process string using the OS locale. */

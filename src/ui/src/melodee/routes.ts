@@ -43,8 +43,11 @@ export const MELODEE_ROUTES = {
   /** Server-curated radio seeded by one track, or by listener history when omitted. */
   autoplay: () => '/playback/autoplay',
 
-  // Favorites.
+  // Favorites and ratings lists for the listener's library.
   favorites: () => '/favorites',
+  favoriteArtists: () => '/favorites/artists',
+  ratedArtists: () => '/ratings/artists',
+  ratedReleases: () => '/ratings/releases',
   favorite: (trackId: string) => `/tracks/${id(trackId)}/favorite`,
   favoriteState: (trackId: string) => `/tracks/${id(trackId)}/favorite`,
 

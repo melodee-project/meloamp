@@ -1,14 +1,23 @@
-/** Track favorites and ratings use the native track endpoints. */
+/**
+ * My Library: Track lists use the native Track endpoints; Albums and Artists
+ * use the listener list endpoints plus detail reads where no list exists.
+ */
 import React, { useState } from 'react';
 import { Alert, Box, Button, CircularProgress, Tab, Tabs, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import CursorCardList from '../components/CursorCardList';
 import CursorSongList from '../components/CursorSongList';
+import ErrorState from '../components/ErrorState';
 import StatisticCard from '../components/StatisticCard';
-import { Statistic, StatisticType } from '../apiModels';
+import AlbumCard from '../components/AlbumCard';
+import ArtistCard from '../components/ArtistCard';
+import { Album, Artist, Statistic, StatisticType } from '../apiModels';
 import { useApiEffect } from '../hooks/useApiEffect';
 import { melodeeApi } from '../melodee/api';
-import { songFromCatalog } from '../melodee/catalogView';
+import { albumFromRatedRelease, artistFromCatalog, artistFromRatedArtist } from '../melodee/catalogView';
+import { albumsFromReleaseIds, artistsFromArtistIds } from '../melodee/libraryDetails';
+import { songsFromTracks } from '../melodee/trackDetails';
 import { getErrorMessage } from '../utils/errors';
 import type { WireListeningStats, WireUserStateDocument } from '../melodee/wire';
 
@@ -19,6 +28,14 @@ const QUERIES: Record<Exclude<Filter, 'liked'>, string> = {
   topRated: 'preference.rating >= 4',
   rated: 'preference.rating is not null',
 };
+const EMPTY_KEYS: Record<Filter, string> = {
+  liked: 'favorites.noLiked',
+  disliked: 'favorites.noDisliked',
+  topRated: 'favorites.noTopRated',
+  rated: 'favorites.noRated',
+};
+/** The server's rating lists take an inclusive minimum; Top Rated means 4+. */
+const TOP_RATED_MIN = 4;
 
 /** A dashboard-style statistic card that may navigate to a detail view. */
 type StatCard = Statistic & { onClick?: () => void };
@@ -82,6 +99,118 @@ function myStatistics(
   ];
 }
 
+interface LibraryListProps {
+  filter: Filter;
+  userState: WireUserStateDocument | null;
+  statsLoading: boolean;
+  statsError: string | null;
+  onRetry: () => void;
+}
+
+/** A cursor over a plain id array; the portable document has no server pager. */
+function idPage(ids: readonly string[], cursor: string | undefined, limit: number) {
+  const start = Math.max(0, Number(cursor ?? '0') || 0);
+  const end = Math.min(start + limit, ids.length);
+  return { ids: ids.slice(start, end), nextCursor: end < ids.length ? String(end) : null };
+}
+
+function AlbumLibrary({ filter, userState, statsLoading, statsError, onRetry }: LibraryListProps) {
+  const { t } = useTranslation();
+  const needsDocument = filter === 'liked' || filter === 'disliked';
+  const ids = !needsDocument
+    ? []
+    : (filter === 'liked' ? userState?.releaseFavorites : userState?.releaseDislikes)
+        ?.map((entry) => entry.release?.releaseId)
+        .filter((id): id is string => Boolean(id)) ?? [];
+  const emptyMessage = t(EMPTY_KEYS[filter], { entity: t('favorites.entity.albums') });
+
+  if (needsDocument && statsLoading) return <CircularProgress sx={{ m: 3 }} />;
+  if (needsDocument && !userState) {
+    return (
+      <ErrorState
+        message={statsError ?? t('favorites.statsError', 'Failed to load your statistics.')}
+        onRetry={onRetry}
+        fullPage={false}
+      />
+    );
+  }
+
+  return (
+    <CursorCardList<Album>
+      key={`${filter}-${ids.length}`}
+      deps={[filter, needsDocument ? ids : null]}
+      emptyMessage={emptyMessage}
+      render={(album) => <AlbumCard album={album} compact />}
+      load={async (paging, signal) => {
+        if (needsDocument) {
+          const page = idPage(ids, paging.cursor, paging.limit);
+          return { items: await albumsFromReleaseIds(page.ids, signal), nextCursor: page.nextCursor };
+        }
+        const page = await melodeeApi.ratedReleases(
+          { ...paging, minRating: filter === 'topRated' ? TOP_RATED_MIN : undefined },
+          signal,
+        );
+        return {
+          items: page.items.map((rated) => albumFromRatedRelease(rated)),
+          nextCursor: page.nextCursor ?? null,
+        };
+      }}
+    />
+  );
+}
+
+function ArtistLibrary({ filter, userState, statsLoading, statsError, onRetry }: LibraryListProps) {
+  const { t } = useTranslation();
+  const needsDocument = filter === 'disliked';
+  const ids = !needsDocument
+    ? []
+    : (userState?.artistDislikes ?? [])
+        .map((entry) => entry.artist?.artistId)
+        .filter((id): id is string => Boolean(id));
+  const emptyMessage = t(EMPTY_KEYS[filter], { entity: t('favorites.entity.artists') });
+
+  if (needsDocument && statsLoading) return <CircularProgress sx={{ m: 3 }} />;
+  if (needsDocument && !userState) {
+    return (
+      <ErrorState
+        message={statsError ?? t('favorites.statsError', 'Failed to load your statistics.')}
+        onRetry={onRetry}
+        fullPage={false}
+      />
+    );
+  }
+
+  return (
+    <CursorCardList<Artist>
+      key={`${filter}-${ids.length}`}
+      deps={[filter, needsDocument ? ids : null]}
+      emptyMessage={emptyMessage}
+      render={(artist) => <ArtistCard artist={artist} compact />}
+      load={async (paging, signal) => {
+        if (filter === 'liked') {
+          const page = await melodeeApi.favoriteArtists(paging, signal);
+          return {
+            items: page.items.map((artist) => artistFromCatalog(artist)),
+            nextCursor: page.nextCursor ?? null,
+          };
+        }
+        if (needsDocument) {
+          const page = idPage(ids, paging.cursor, paging.limit);
+          return { items: await artistsFromArtistIds(page.ids, signal), nextCursor: page.nextCursor };
+        }
+        const page = await melodeeApi.ratedArtists(
+          { ...paging, minRating: filter === 'topRated' ? TOP_RATED_MIN : undefined },
+          signal,
+        );
+        return {
+          items: page.items.map((rated) => artistFromRatedArtist(rated)),
+          nextCursor: page.nextCursor ?? null,
+        };
+      }}
+    />
+  );
+}
+
 export default function FavoritesPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -98,13 +227,6 @@ export default function FavoritesPage() {
   const entity = ['songs', 'albums', 'artists'].includes(params.get('type') ?? '')
     ? params.get('type')!
     : 'songs';
-  const emptyKey = {
-    liked: 'favorites.noLiked',
-    disliked: 'favorites.noDisliked',
-    topRated: 'favorites.noTopRated',
-    rated: 'favorites.noRated',
-  }[filter];
-
   useApiEffect(
     async (signal) => {
       setStatsLoading(true);
@@ -187,26 +309,38 @@ export default function FavoritesPage() {
           <Tab key={value} value={value} label={t(`favorites.${value}`)} />
         ))}
       </Tabs>
-      {entity !== 'songs' ? (
-        <Alert severity="info">{t('native.albumArtistFiltersUnavailable')}</Alert>
-      ) : (
+      {entity === 'songs' ? (
         <CursorSongList
           key={filter}
           pageSize={20}
-          emptyMessage={t(emptyKey, { entity: t('favorites.entity.songs') })}
+          emptyMessage={t(EMPTY_KEYS[filter], { entity: t('favorites.entity.songs') })}
           load={async (paging, signal) => {
             const page =
               filter === 'liked'
                 ? await melodeeApi.favorites(paging, signal)
                 : await melodeeApi.mqlExecute(QUERIES[filter], paging, signal);
+            const items = await songsFromTracks(page.items, signal);
             return {
-              items: page.items.map((track) => ({
-                ...songFromCatalog(track),
-                ...(filter === 'disliked' ? { userRating: -1 } : {}),
-              })),
+              items: items.map((song) => (filter === 'disliked' ? { ...song, userRating: -1 } : song)),
               nextCursor: page.nextCursor ?? null,
             };
           }}
+        />
+      ) : entity === 'albums' ? (
+        <AlbumLibrary
+          filter={filter}
+          userState={userState}
+          statsLoading={statsLoading}
+          statsError={statsError}
+          onRetry={() => setStatsToken((token) => token + 1)}
+        />
+      ) : (
+        <ArtistLibrary
+          filter={filter}
+          userState={userState}
+          statsLoading={statsLoading}
+          statsError={statsError}
+          onRetry={() => setStatsToken((token) => token + 1)}
         />
       )}
     </Box>

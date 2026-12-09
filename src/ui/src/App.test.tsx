@@ -192,6 +192,20 @@ describe('App Navigation', () => {
     expect(pageInput).toHaveValue('');
   });
 
+  test('navigates to the search page once the top search settles', async () => {
+    setupAuthenticatedUser();
+    render(<App />);
+    const header = await screen.findByRole('banner');
+    const input = within(header).getByRole('textbox');
+
+    fireEvent.change(input, { target: { value: 'a' } });
+    fireEvent.change(input, { target: { value: 'am' } });
+    fireEvent.change(input, { target: { value: 'amo' } });
+    fireEvent.change(input, { target: { value: 'amon' } });
+
+    await waitFor(() => expect(window.location.search).toBe('?q=amon'));
+  });
+
   test('renders theme toggle button', async () => {
     render(<App />);
     

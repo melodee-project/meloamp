@@ -91,12 +91,19 @@ as tested compatibility utilities; application screens do not use them.
 - Random play reads `/tracks/random`, which returns a bounded uniformly random
   selection of Tracks eligible for automatic playback (playable asset, excluded
   genres, disliked policy). The client does not sample; it queues the rows.
-- My Library reads `/favorites` for likes and `/mql/execute` for dislikes,
-  ratings and tracks rated four stars or higher. Its **Play Statistics** and
-  **My Statistics** cards read `/stats/listening` and the account's
-  `/user-state/export` document, which is also the only source for Artist and
-  Release dislikes and pins. Advanced Search uses native MQL validation and
-  execution, including continuation cursors.
+- My Library reads `/favorites` for Track likes and `/mql/execute` for Track
+  dislikes and ratings (Top Rated asks for 4+). The Albums and Artists tabs read
+  `/ratings/releases`, `/ratings/artists` and `/favorites/artists`; the API has
+  no Release-favorites or dislike list, so those pages use the ids in
+  `/user-state/export` and resolve each one through the Release/Artist detail
+  endpoint with the bounded, cached helpers in `libraryDetails.ts`. Its **Play
+  Statistics** and **My Statistics** cards read `/stats/listening` and the
+  portable document, which is also the only source for Release-favorites,
+  dislikes and pins. The Track list endpoints publish bare summaries, so My
+  Library resolves each row's primary Artist and Release through
+  `GET /tracks/{id}` (`trackDetails.ts`) instead of rendering "Unknown Artist".
+  Advanced Search uses native MQL validation and execution, including
+  continuation cursors.
 - Playlists use native details, entry IDs, revisions, order and import calls.
   Static playlists preserve repeated Tracks; dynamic playlists follow every
   evaluation cursor before playback or export. Smart Playlists are native

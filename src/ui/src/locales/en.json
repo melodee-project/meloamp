@@ -896,8 +896,6 @@
     "loadedCount": "{{total}} loaded"
   },
   "native": {
-    "albumArtistFiltersUnavailable": "Release and artist favorites and ratings are not available in this view yet.",
-    "trackRatingsOnly": "Favorites, dislikes and ratings are available for individual tracks. Artist and Release totals are summarised in the cards above.",
     "noMatches": "No matching tracks.",
     "artistLookupUnavailable": "Artist discovery from external providers is not available in MeloAmp. Search the catalog to find artists already in your library.",
     "requestsUnavailable": "Music requests are not supported by the current Melodee API.",

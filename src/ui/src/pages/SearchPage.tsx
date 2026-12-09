@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Box, Button, Chip, CircularProgress, Stack, TextField, Typography } from '@mui/material';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useApiEffect } from '../hooks/useApiEffect';
+import { useDebouncedValue, SEARCH_DEBOUNCE_MS } from '../hooks/useDebouncedValue';
 import { useMelodeeCursorList } from '../hooks/useMelodeeCursorList';
 import { melodeeApi } from '../melodee/api';
 import { albumFromCatalog, artistFromCatalog, songFromCatalog } from '../melodee/catalogView';
@@ -77,31 +77,76 @@ export default function SearchPage({ query, onClose }: { query?: string; onClose
   const location = useLocation();
   const navigate = useNavigate();
   const urlQuery = params.get('q') ?? '';
-  const [search, setSearch] = useState(query ?? urlQuery);
-  const [submitted, setSubmitted] = useState('');
+  const initialQuery = (query ?? urlQuery).trim();
+  const [search, setSearch] = useState(initialQuery);
+  // `submitted` is the one term every result section reads. It changes once per
+  // settled query, not on every keystroke.
+  const [submitted, setSubmitted] = useState(initialQuery);
   const [kinds, setKinds] = useState<Kind[]>(KINDS);
   const [recent, setRecent] = useState(readRecent);
-  useEffect(() => setSearch(query ?? urlQuery), [query, urlQuery]);
-  useApiEffect(
-    (signal) => {
-      if (!search.trim()) {
-        setSubmitted('');
-        return;
-      }
-      const timeout = setTimeout(() => {
-        if (signal.aborted) return;
-        const term = search.trim();
-        setSubmitted(term);
-        const nextRecent = [term, ...readRecent().filter((item) => item !== term)].slice(0, 10);
-        localStorage.setItem(RECENT_KEY, JSON.stringify(nextRecent));
-        setRecent(nextRecent);
-        if (urlQuery !== term)
-          navigate(`${location.pathname}?q=${encodeURIComponent(term)}`, { replace: true });
-      }, 350);
-      signal.addEventListener('abort', () => clearTimeout(timeout), { once: true });
+  const debouncedSearch = useDebouncedValue(search, SEARCH_DEBOUNCE_MS);
+  // The term the URL represents. Local commits update it before navigating;
+  // external navigation updates it before syncing the input, so neither path
+  // can bounce the other back to a stale query.
+  const lastCommitted = useRef(urlQuery);
+  // Set when the input went empty. The results stop at once, but the URL is
+  // cleared by the settled query so a character typed in the meantime is not
+  // overwritten by an intermediate navigation.
+  const clearUrlPending = useRef(false);
+
+  const remember = useCallback((term: string) => {
+    if (!term) return;
+    try {
+      const next = [term, ...readRecent().filter((item) => item !== term)].slice(0, 10);
+      localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+      setRecent(next);
+    } catch {
+      /* A locked-down webview may not expose storage; searching still works. */
+    }
+  }, []);
+
+  const commit = useCallback(
+    (term: string) => {
+      const trimmed = term.trim();
+      lastCommitted.current = trimmed;
+      clearUrlPending.current = false;
+      setSubmitted(trimmed);
+      if (trimmed) remember(trimmed);
+      const next = trimmed ? `${location.pathname}?q=${encodeURIComponent(trimmed)}` : location.pathname;
+      if (`${location.pathname}${location.search}` !== next) navigate(next, { replace: true });
     },
-    [search, urlQuery, location.pathname, navigate],
+    [location.pathname, location.search, navigate, remember],
   );
+
+  // A URL change from outside this page (top-bar search, back/forward) is the
+  // user's new intent. Adopt it immediately instead of waiting for the local
+  // debounce, and never overwrite an input the user is currently editing.
+  useEffect(() => {
+    if (urlQuery === lastCommitted.current) return;
+    lastCommitted.current = urlQuery;
+    setSearch(urlQuery);
+    setSubmitted(urlQuery);
+    if (urlQuery) remember(urlQuery);
+  }, [urlQuery, remember]);
+
+  // Commit only once the input has actually settled. Comparing the debounced
+  // value with the live value prevents a timer that was already in flight when
+  // the URL changed from committing the superseded term.
+  useEffect(() => {
+    if (debouncedSearch !== search) return;
+    const term = debouncedSearch.trim();
+    // `submitted` is cleared immediately when the input is emptied so mounted
+    // result loaders stop at once; the URL still has to follow the settled
+    // input, hence the second comparison.
+    if (term === submitted) {
+      if (term === '' && clearUrlPending.current) commit('');
+      return;
+    }
+    commit(term);
+  }, [commit, debouncedSearch, search, submitted]);
+
+  const submitNow = () => commit(search);
+
   return (
     <Box sx={{ p: 3 }}>
       <TextField
@@ -109,10 +154,20 @@ export default function SearchPage({ query, onClose }: { query?: string; onClose
         placeholder={t('search.placeholder')}
         value={search}
         onChange={(event) => {
-          setSearch(event.target.value);
-          // Cancel mounted result loaders immediately; they must never replace a newer query.
-          setSubmitted('');
-          if (!event.target.value) navigate(location.pathname, { replace: true });
+          const value = event.target.value;
+          setSearch(value);
+          // Clearing is the one immediate case: stop the mounted result loaders
+          // now instead of leaving stale rows on screen for the debounce
+          // interval. The URL follows once the empty input has settled.
+          if (!value.trim()) {
+            clearUrlPending.current = true;
+            setSubmitted('');
+          } else {
+            clearUrlPending.current = false;
+          }
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') submitNow();
         }}
       />
       <Stack direction="row" spacing={1} sx={{ my: 2 }}>

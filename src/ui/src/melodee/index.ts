@@ -21,6 +21,8 @@
  */
 
 import { syncSessionToRelay } from './http';
+import { clearLibraryDetailCache } from './libraryDetails';
+import { clearTrackDetailCache } from './trackDetails';
 import {
   clearSession,
   getAccessToken,
@@ -43,6 +45,10 @@ export function initMelodee(): void {
   resumeSignIn();
 
   onSessionChanged(() => {
+    // Track details carry per-account listener state, so a new credential must
+    // not read another account's cached favorite/rating facts.
+    clearTrackDetailCache();
+    clearLibraryDetailCache();
     void syncSessionToRelay();
     // The capabilities document (paging, play policy) is authenticated, so it
     // becomes readable only once a grant exists. Best effort: the app works with

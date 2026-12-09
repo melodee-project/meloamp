@@ -56,19 +56,6 @@ it.each([
   expect(relay.requests.find((request) => request.method === 'POST')?.body).toEqual({ query, limit: 20 });
 });
 
-it.each(['albums', 'artists'])(
-  'explains that %s library filters are not implemented in this view',
-  (type) => {
-    const relay = setupRelayFetchMock();
-    render(<FavoritesPage />, { initialEntries: [`/favorites?type=${type}&filter=rated`] });
-    expect(screen.getByRole('alert')).toHaveTextContent('not available in this view yet');
-    expect(
-      relay.requests.filter(
-        (request) => !request.path.includes('/stats/listening') && !request.path.includes('/user-state/export'),
-      ),
-    ).toHaveLength(0);
-  },
-);
 
 it('reads the native genre registry and pages tracks using the canonical genre name', async () => {
   const relay = setupRelayFetchMock({

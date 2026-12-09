@@ -49,6 +49,7 @@ import { useTranslation } from 'react-i18next';
 import CommandPalette, { useDefaultCommands } from './components/CommandPalette';
 import { KeyboardShortcut, useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { useApiEffect } from './hooks/useApiEffect';
+import { useDebouncedValue, SEARCH_DEBOUNCE_MS } from './hooks/useDebouncedValue';
 import { useQueueStore } from './queueStore';
 import Sidebar from './components/Sidebar';
 import { User } from './apiModels';
@@ -122,8 +123,10 @@ function AppContent({ settings, onSettingsChange }: AppContentProps) {
   const [sessionActive, setSessionActive] = React.useState(isAuthenticated);
   const [user, setUser] = React.useState<{ username: string; email: string; isAdmin: boolean } | null>(null);
   const [searchValue, setSearchValue] = React.useState('');
-  const [searchLoading, setSearchLoading] = React.useState(false);
-  const searchTimeout = React.useRef<NodeJS.Timeout | null>(null);
+  const debouncedSearchValue = useDebouncedValue(searchValue, SEARCH_DEBOUNCE_MS);
+  // The last query the top bar itself committed to the URL. It keeps a late
+  // debounce from navigating back over a query the search page just committed.
+  const lastTopBarQuery = React.useRef('');
   const [searchParams] = useSearchParams();
   const searchInputRef = React.useRef<HTMLInputElement>(null);
   const [sidebarOpen, setSidebarOpen] = React.useState(true);
@@ -238,19 +241,35 @@ function AppContent({ settings, onSettingsChange }: AppContentProps) {
   React.useEffect(() => {
     if (location.pathname === '/search') {
       const urlQuery = searchParams.get('q') || '';
+      lastTopBarQuery.current = urlQuery;
       setSearchValue(urlQuery);
     }
   }, [location.pathname, searchParams]);
+
+  // One debounce for the whole shell: the header mirrors the URL, and a settled
+  // draft navigates once. The search page owns the result request itself, so a
+  // keystroke can no longer fire a navigation and a second debounce behind it.
+  React.useEffect(() => {
+    if (debouncedSearchValue !== searchValue) return;
+    const term = debouncedSearchValue.trim();
+    if (term === lastTopBarQuery.current) return;
+    if (!term && location.pathname !== '/search') {
+      // Clearing the header on another page is not a request to open search.
+      lastTopBarQuery.current = '';
+      return;
+    }
+    lastTopBarQuery.current = term;
+    navigate(term ? `/search?q=${encodeURIComponent(term)}` : '/search');
+  }, [debouncedSearchValue, location.pathname, navigate, searchValue]);
+
+  // The header shows a spinner while the draft has not settled yet.
+  const searchLoading = searchValue.trim() !== '' && searchValue !== debouncedSearchValue;
 
   React.useEffect(() => {
     document.documentElement.style.setProperty('--meloamp-font-scale', String(settings.fontScale || 1));
   }, [settings.fontScale]);
 
   React.useEffect(() => onSessionChanged(() => setSessionActive(isAuthenticated())), []);
-
-  React.useEffect(() => () => {
-    if (searchTimeout.current) clearTimeout(searchTimeout.current);
-  }, []);
 
   // The profile screen owns account mutations; it broadcasts the fresh
   // `/user/me` payload so the shell/sidebar reflect a changed name, email, or
@@ -300,28 +319,14 @@ function AppContent({ settings, onSettingsChange }: AppContentProps) {
   }
 
   const handleSearchInput = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const value = event.target.value;
-    setSearchValue(value);
-    setSearchLoading(true);
-    if (searchTimeout.current) clearTimeout(searchTimeout.current);
-    searchTimeout.current = setTimeout(() => {
-      const query = value.trim();
-      if (query) {
-        navigate(`/search?q=${encodeURIComponent(query)}`);
-      } else if (location.pathname === '/search') {
-        navigate('/search');
-      }
-      setSearchLoading(false);
-    }, 200);
+    setSearchValue(event.target.value);
   };
 
   const handleSearchKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Enter') {
-      if (searchTimeout.current) clearTimeout(searchTimeout.current);
-      const query = searchValue.trim();
-      navigate(query ? `/search?q=${encodeURIComponent(query)}` : '/search');
-      setSearchLoading(false);
-    }
+    if (event.key !== 'Enter') return;
+    const query = searchValue.trim();
+    lastTopBarQuery.current = query;
+    navigate(query ? `/search?q=${encodeURIComponent(query)}` : '/search');
   };
 
   return (

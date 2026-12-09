@@ -48,6 +48,8 @@ import type {
   WirePlaylistUpdate,
   WirePrincipal,
   WireRatingUpdate,
+  WireRatedArtistPage,
+  WireRatedReleasePage,
   WireRecentPage,
   WireReleaseDetail,
   WireReleaseFavorite,
@@ -153,6 +155,22 @@ export const melodeeApi = {
   // ---- favorites ----
 
   favorites: (params: PageParams = {}, signal?: AbortSignal) => melodeeGet<WireTrackPage>(R.favorites() + qs(params), signal),
+
+  /** Artist favorites, newest first. */
+  favoriteArtists: (params: PageParams = {}, signal?: AbortSignal) =>
+    melodeeGet<WireArtistPage>(R.favoriteArtists() + qs(params), signal),
+
+  /** Artist ratings, optionally bounded by a star rating. */
+  ratedArtists: (
+    params: PageParams & { minRating?: number; maxRating?: number } = {},
+    signal?: AbortSignal,
+  ) => melodeeGet<WireRatedArtistPage>(R.ratedArtists() + qs(params), signal),
+
+  /** Release ratings, optionally bounded by a star rating. */
+  ratedReleases: (
+    params: PageParams & { minRating?: number; maxRating?: number } = {},
+    signal?: AbortSignal,
+  ) => melodeeGet<WireRatedReleasePage>(R.ratedReleases() + qs(params), signal),
   favoriteState: (trackId: string, signal?: AbortSignal) => melodeeGet<WireFavorite>(R.favoriteState(trackId), signal),
   addFavorite: (trackId: string) => melodeePut<WireFavorite>(R.favorite(trackId)),
   removeFavorite: (trackId: string) => melodeeDelete<WireFavorite>(R.favorite(trackId)),

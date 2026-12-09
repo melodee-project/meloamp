@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import FavoritesPage from './FavoritesPage';
 import { cleanupApiMock, getMockApi, setupApiMock } from '../test/apiMock';
-import { mockTrack } from '../test/melodeeFixtures';
+import { MOCK_ARTIST_DETAIL, MOCK_RELEASE_DETAIL, mockTrack, mockTrackDetail } from '../test/melodeeFixtures';
 import { relayJson, setupRelayFetchMock } from '../test/relayFetchMock';
 import { fireEvent, render, screen, waitFor } from '../test/testUtils';
 import { useQueueStore } from '../queueStore';
@@ -70,6 +70,42 @@ describe('FavoritesPage Tracks -> Liked', () => {
       '/relay/api/v1/favorites?limit=20',
       '/relay/api/v1/favorites?limit=20&cursor=after-first',
     ]);
+  });
+
+  it('shows the resolved Artist and Release for a rated song', async () => {
+    setupRelayFetchMock({
+      'GET /favorites': () => relayJson(200, { items: [], nextCursor: null }),
+      'POST /mql/execute': () =>
+        relayJson(200, { version: 'mql/1', items: [mockTrack({ id: 'rated-track-1', title: 'Rated Track' })] }),
+      'GET /tracks/rated-track-1': () =>
+        relayJson(
+          200,
+          mockTrackDetail({
+            id: 'rated-track-1',
+            title: 'Rated Track',
+            credits: [
+              { artistId: 'artist-9', artistName: 'Rated Artist', role: 'primary_artist', position: 1, billingText: null },
+            ],
+            memberships: [
+              {
+                id: 'membership-9',
+                releaseId: 'release-9',
+                releaseTitle: 'Rated Album',
+                releaseKind: 'album',
+                discNumber: 1,
+                position: 2,
+                isAddition: false,
+                displayTitle: null,
+              },
+            ],
+          }),
+        ),
+    });
+    render(<FavoritesPage />, { initialEntries: ['/favorites?type=songs&filter=rated'] });
+
+    expect(await screen.findByText('Rated Track')).toBeInTheDocument();
+    expect(await screen.findByText('Rated Artist')).toBeInTheDocument();
+    expect(await screen.findByText('Rated Album')).toBeInTheDocument();
   });
 
   it('shows the empty state for an empty favorites list', async () => {
@@ -247,4 +283,78 @@ it('opens Release detail from Most Played Release', async () => {
   expect(await screen.findByText('release detail route')).toBeInTheDocument();
 });
 
+
+it('shows top rated Releases from the ratings endpoint', async () => {
+  const relay = setupRelayFetchMock({
+    'GET /ratings/releases': () =>
+      relayJson(200, {
+        items: [
+          { id: 'release-9', title: 'Rated Album', mainArtist: 'Rated Artist', rating: 5, ratedAtMillis: 1 },
+        ],
+      }),
+  });
+  render(<FavoritesPage />, { initialEntries: ['/favorites?type=albums&filter=topRated'] });
+
+  expect(await screen.findByText('Rated Album')).toBeInTheDocument();
+  expect(screen.getByText('Rated Artist')).toBeInTheDocument();
+  const path = relay.requests.find((request) => request.path.includes('/ratings/releases'))!.path;
+  expect(new URL(path, 'http://localhost').searchParams.get('minRating')).toBe('4');
+});
+
+it('shows rated Artists from the ratings endpoint', async () => {
+  setupRelayFetchMock({
+    'GET /ratings/artists': () =>
+      relayJson(200, {
+        items: [{ id: 'artist-7', name: 'Rated Artist', rating: 4, ratedAtMillis: 1 }],
+      }),
+  });
+  render(<FavoritesPage />, { initialEntries: ['/favorites?type=artists&filter=rated'] });
+
+  expect(await screen.findByText('Rated Artist')).toBeInTheDocument();
+});
+
+it('shows liked Artists from the favorites endpoint', async () => {
+  setupRelayFetchMock({
+    'GET /favorites/artists': () =>
+      relayJson(200, { items: [{ id: 'artist-9', name: 'Liked Artist' }], nextCursor: null }),
+  });
+  render(<FavoritesPage />, { initialEntries: ['/favorites?type=artists&filter=liked'] });
+
+  expect(await screen.findByText('Liked Artist')).toBeInTheDocument();
+});
+
+it('resolves liked Releases from the portable listener state', async () => {
+  setupRelayFetchMock({
+    'GET /stats/listening': () => relayJson(200, LISTENING_STATS),
+    'GET /user-state/export': () =>
+      relayJson(200, listenerState({ ...LISTENER_COUNTS, likedArtists: 0, likedReleases: 1, likedTracks: 0, dislikedArtists: 0, dislikedReleases: 0, dislikedTracks: 0, pinnedArtists: 0, pinnedReleases: 0, ratedArtists: 0, ratedReleases: 0, ratedTracks: 0, playlists: 0 })),
+    'GET /releases/release-0': () =>
+      relayJson(200, {
+        ...MOCK_RELEASE_DETAIL,
+        id: 'release-0',
+        title: 'Liked Album',
+        mainArtist: { id: 'artist-1', name: 'Liked Artist' },
+        favorite: false,
+        listenerState: { favorite: true, rating: null, disliked: false, pinned: false },
+      }),
+  });
+  render(<FavoritesPage />, { initialEntries: ['/favorites?type=albums&filter=liked'] });
+
+  expect(await screen.findByText('Liked Album')).toBeInTheDocument();
+  expect(screen.getByText('Liked Artist')).toBeInTheDocument();
+  expect(screen.getByTitle('Favorite release')).toBeInTheDocument();
+});
+
+it('resolves disliked Artists from the portable listener state', async () => {
+  setupRelayFetchMock({
+    'GET /stats/listening': () => relayJson(200, LISTENING_STATS),
+    'GET /user-state/export': () =>
+      relayJson(200, listenerState({ ...LISTENER_COUNTS, likedArtists: 0, likedReleases: 0, likedTracks: 0, dislikedArtists: 1, dislikedReleases: 0, dislikedTracks: 0, pinnedArtists: 0, pinnedReleases: 0, ratedArtists: 0, ratedReleases: 0, ratedTracks: 0, playlists: 0 })),
+    'GET /artists/artist-0': () =>
+      relayJson(200, { ...MOCK_ARTIST_DETAIL, id: 'artist-0', name: 'Disliked Artist' }),
+  });
+  render(<FavoritesPage />, { initialEntries: ['/favorites?type=artists&filter=disliked'] });
+
+  expect(await screen.findByText('Disliked Artist')).toBeInTheDocument();
+});
 });

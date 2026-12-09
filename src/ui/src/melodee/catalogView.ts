@@ -21,6 +21,8 @@ import { artworkUrlFor, catalogArtworkUrl } from './http';
 import type {
   WireArtist,
   WireArtistDetail,
+  WireRatedArtist,
+  WireRatedRelease,
   WireMembership,
   WirePlaylist,
   WirePlaylistDetail,
@@ -124,6 +126,36 @@ interface TrackContext {
  * `context` is what the page knows; anything absent is left empty so the card
  * shows its own "unknown" label instead of a wrong guess.
  */
+/** A rated Artist, carrying the rating the list endpoint published. */
+export function artistFromRatedArtist(rated: WireRatedArtist): Artist {
+  return {
+    ...artistFromCatalog({ id: rated.id, name: rated.name }),
+    userRating: rated.rating,
+  };
+}
+
+/**
+ * A rated Release. The ratings list publishes the main Artist as a name rather
+ * than an id, so the card can show the attribution without inventing a link.
+ */
+export function albumFromRatedRelease(rated: WireRatedRelease): Album {
+  return {
+    ...albumFromCatalog({
+      id: rated.id,
+      title: rated.title,
+      kind: '',
+      classification: '',
+      originalYear: 0,
+      revision: 0,
+      favorite: false,
+      mainArtist: { id: '', name: rated.mainArtist },
+      trackCount: -1,
+      totalDurationMs: -1,
+    }),
+    userRating: rated.rating,
+  };
+}
+
 export function songFromCatalog(track: WireTrack, context: TrackContext = {}): Song {
   const artist = context.artist ?? context.release?.artist ?? null;
   const release = context.release ?? null;
