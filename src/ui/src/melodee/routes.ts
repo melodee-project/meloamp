@@ -94,6 +94,16 @@ export const MELODEE_ROUTES = {
 
   /** The account's complete portable listener state (favorites, ratings, pins, ...). */
   userStateExport: () => '/user-state/export',
+  /** Validate and stage a portable state file without mutating state. */
+  userStateImportPreview: () => '/user-state/import/preview',
+  userStateImports: () => '/user-state/imports',
+  userStateImport: (planId: string) => `/user-state/imports/${id(planId)}`,
+  userStateImportApply: (planId: string) => `/user-state/imports/${id(planId)}/apply`,
+  userStateImportApplyJob: (planId: string) => `/user-state/imports/${id(planId)}/apply-job`,
+  /** Legacy references that could not be matched to a canonical Track. */
+  userStateUnresolved: () => '/user-state/unresolved',
+  userStateResolveUnresolved: (unresolvedId: string) =>
+    `/user-state/unresolved/${id(unresolvedId)}/resolve`,
 
   // Playlists (static, dynamic MQL and concert).
   playlists: () => '/playlists',

@@ -32,6 +32,12 @@ import type {
   WireFavorite,
   WireGenreRegistry,
   WireHistoryPage,
+  WireImportApplyRequest,
+  WireImportApplyResponse,
+  WireImportPlanDetail,
+  WireImportPlanList,
+  WireImportPreviewRequest,
+  WireImportPreviewResponse,
   WireListenerState,
   WireListeningStats,
   WireMqlExecuteRequest,
@@ -65,6 +71,8 @@ import type {
   WireRatedArtistPage,
   WireRatedReleasePage,
   WireRatedTrackPage,
+  WireQueuedImportJob,
+  WireResolveReferenceRequest,
   WireRecentPage,
   WireReleaseDetail,
   WireReleaseFavorite,
@@ -78,6 +86,7 @@ import type {
   WireTrackDetail,
   WireTrackPage,
   WireTrackPin,
+  WireUnresolvedList,
   WireUserStateExport,
 } from './wire';
 
@@ -285,6 +294,38 @@ export const melodeeApi = {
    * including facts (Artist/Release dislikes, pins) no list endpoint publishes.
    */
   userStateExport: (signal?: AbortSignal) => melodeeGet<WireUserStateExport>(R.userStateExport(), signal),
+
+  /** Validate and stage a portable state document without writing any state. */
+  previewUserStateImport: (input: WireImportPreviewRequest) =>
+    melodeePost<WireImportPreviewResponse>(R.userStateImportPreview(), input),
+
+  userStateImports: (params: { limit?: number } = {}, signal?: AbortSignal) =>
+    melodeeGet<WireImportPlanList>(R.userStateImports() + qs(params), signal),
+
+  userStateImport: (
+    planId: string,
+    params: { limit?: number; cursor?: string | null } = {},
+    signal?: AbortSignal,
+  ) => melodeeGet<WireImportPlanDetail>(R.userStateImport(planId) + qs(params), signal),
+
+  /** Apply one bounded, resumable batch of a previewed plan. */
+  applyUserStateImport: (planId: string, input: WireImportApplyRequest) =>
+    melodeePost<WireImportApplyResponse>(R.userStateImportApply(planId), input),
+
+  /** Queue the durable background job for a large plan. */
+  enqueueUserStateImportJob: (planId: string) =>
+    melodeePost<WireQueuedImportJob>(R.userStateImportApplyJob(planId), {}),
+
+  userStateUnresolved: (
+    params: { limit?: number; includeResolved?: boolean } = {},
+    signal?: AbortSignal,
+  ) => melodeeGet<WireUnresolvedList>(R.userStateUnresolved() + qs(params), signal),
+
+  resolveUserStateUnresolved: (unresolvedId: string, trackId: string) =>
+    melodeePost<void>(
+      R.userStateResolveUnresolved(unresolvedId),
+      { trackId } satisfies WireResolveReferenceRequest,
+    ),
 
   // ---- playlists ----
 

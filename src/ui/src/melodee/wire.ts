@@ -1279,3 +1279,126 @@ export interface WirePortablePreferences {
   scrobbleEnabled?: boolean;
   excludedGenres?: string[];
 }
+
+/* ------------------------------------------------------------------ *
+ * Portable user-state import and unresolved reconciliation.
+ * ------------------------------------------------------------------ */
+
+/** @schema ImportPlan */
+export interface WireImportPlan {
+  id: string;
+  targetAccountId: string;
+  createdBy: string;
+  sourceNamespace: string;
+  sourceInstance: string;
+  schemaVersion: string;
+  contentDigest: string;
+  status: "preview" | "applied" | "failed";
+  itemCount: number;
+  appliedCount: number;
+  conflictCount: number;
+  unresolvedCount: number;
+  cursorOrdinal: number;
+  planRevision: number;
+  createdAtMillis: number;
+  appliedAtMillis?: number | null;
+}
+
+/** @schema ImportPlanItem */
+export interface WireImportPlanItem {
+  ordinal: number;
+  kind: "favorite" | "rating" | "dislike" | "history_event" | "history_summary" | "playlist" | "preference";
+  decision: "apply" | "applied" | "skip_newer" | "conflict" | "unresolved" | "skipped";
+  detail?: string | null;
+  sourceRef?: string | null;
+}
+
+/** @schema ImportStats */
+export interface WireImportStats {
+  total: number;
+  added: number;
+  alreadyExisted: number;
+  conflicts: number;
+  pending: number;
+  unresolved: number;
+  missingTracks: number;
+  missingArtists: number;
+  missingReleases: number;
+  foundPercent: number;
+  completedPercent: number;
+}
+
+/** @schema ImportPreviewResponse */
+export interface WireImportPreviewResponse {
+  plan: WireImportPlan;
+  replayed: boolean;
+  stats: WireImportStats;
+  conflicts: WireImportPlanItem[];
+  unresolved: WireImportPlanItem[];
+}
+
+/** @schema ImportPlanDetail */
+export interface WireImportPlanDetail {
+  plan: WireImportPlan;
+  stats: WireImportStats;
+  items: WireImportPlanItem[];
+  nextCursor?: number | null;
+}
+
+/** @schema ImportPlanList */
+export interface WireImportPlanList {
+  items: WireImportPlan[];
+}
+
+/** @schema LegacyMapping */
+export interface WireLegacyMapping {
+  legacyRef: string;
+  trackId: string;
+}
+
+/** @schema ImportPreviewRequest */
+export interface WireImportPreviewRequest {
+  document: WireUserStateDocument;
+  mappings?: WireLegacyMapping[];
+  targetAccountId?: string | null;
+  idempotencyKey?: string | null;
+}
+
+/** @schema ImportApplyRequest */
+export interface WireImportApplyRequest {
+  planRevision: number;
+  limit?: number;
+}
+
+/** @schema ImportApplyResponse */
+export interface WireImportApplyResponse {
+  status: "preview" | "applied" | "failed";
+  appliedNow: number;
+  remaining: number;
+  planRevision: number;
+  appliedTotal: number;
+}
+
+/** @schema QueuedImportJob */
+export interface WireQueuedImportJob {
+  jobId: string;
+}
+
+/** @schema UnresolvedReference */
+export interface WireUnresolvedReference {
+  id: string;
+  legacyRef: string;
+  firstSeenMillis: number;
+  hints?: string | null;
+  resolvedTrackId?: string | null;
+}
+
+/** @schema UnresolvedList */
+export interface WireUnresolvedList {
+  items: WireUnresolvedReference[];
+}
+
+/** @schema ResolveReferenceRequest */
+export interface WireResolveReferenceRequest {
+  trackId: string;
+}

@@ -5,6 +5,7 @@ import { MediaKeyConfig } from '../types/global.d';
 import { UserSettings as UserSettingsType, DEFAULT_SETTINGS } from '../types/settings';
 import { THEME_CATALOG } from '../themes/registry';
 import { SUPPORTED_LANGUAGES } from '../i18n';
+import PortabilityDialog from '../components/PortabilityDialog';
 
 interface UserSettingsProps {
   settings: UserSettingsType;
@@ -27,6 +28,7 @@ export default function UserSettings({ settings, onChange }: UserSettingsProps) 
   const { t, i18n } = useTranslation();
   const [mediaKeys, setMediaKeys] = useState<MediaKeyConfig>(defaultMediaKeys);
   const [mediaKeysLoading, setMediaKeysLoading] = useState(false);
+  const [portabilityOpen, setPortabilityOpen] = useState(false);
   const isElectron = !!window.meloampAPI;
 
   // Load media key configuration on mount
@@ -138,6 +140,19 @@ export default function UserSettings({ settings, onChange }: UserSettingsProps) 
           valueLabelDisplay="auto"
         />
       </Box>
+
+      {/* Portable listener state (export, import preview/apply, unresolved queue). */}
+      <Divider sx={{ my: 3 }} />
+      <Typography variant="h6" gutterBottom>
+        {t('settings.dataPortability', 'Data Portability')}
+      </Typography>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+        {t('settings.dataPortabilityHelp', 'Export or import your portable Melodee listener state, and reconcile legacy references.')}
+      </Typography>
+      <Button variant="outlined" onClick={() => setPortabilityOpen(true)}>
+        {t('settings.openPortability', 'Open data portability')}
+      </Button>
+      <PortabilityDialog open={portabilityOpen} onClose={() => setPortabilityOpen(false)} />
 
       {/* Media Keys Settings (Electron only) */}
       {isElectron && (
