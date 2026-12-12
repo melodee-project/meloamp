@@ -1,5 +1,11 @@
 # Project Requirements & Progress Tracker
 
+> **Historical record.** This document is the original pre-native-API
+> requirements and progress tracker, retained for context. Some authentication,
+> endpoint and theme notes below no longer describe the implementation. Use
+> [README.md](../README.md) for setup and current behavior, and
+> [AGENTS.md](../AGENTS.md) for architecture and release conventions.
+
 ## Overview
 MeloAmp is a streaming music application which allows the user to browse Artists, Albums, Songs and Playlists from an instance of Melodee API.  
 
@@ -20,7 +26,7 @@ Melodee will be built using **React** and **Material-UI (MUI)**, run within **El
 - **Developer Tools:** ESLint and Prettier
 
 ## **Non-Functional Requirements**
-* **Target Platforms**: [ ] Windows [ ] macOS [ ] Linux  
+* **Target Platforms**: [x] Windows [x] macOS [x] Linux
 * **API Integration**: Melodee music API for data and streaming URLs
 * **Branding**: Application name is "MeloAmp", primary logo is "/graphics/logo.png" file
 - **Performance:** Snappy and responsive UI; minimize Electron memory footprint.
@@ -202,8 +208,9 @@ To ensure a consistent and accessible user experience, the following feedback pa
 - [x] User can add songs to the playback queue from a search result, from a browse page (like artist, album or song) or from a playlist
 
 ### Phase 8: Packaging & Distribution
-- [ ] Build for Windows
-- [ ] Build for macOS
-- [ ] Build for Linux
-- [ ] Create installers/packages for each platform
+- [x] Build for Windows (NSIS installer, portable, `zip`)
+- [x] Build for macOS (DMG and `zip` for x64 and arm64)
+- [x] Build for Linux (AppImage and `tar.gz`)
+- [x] Create installers/packages for each platform
+- [x] Publish GitHub Releases from `v<CalVer>` tags (see [README](../README.md#versioning) and [AGENTS](../AGENTS.md#versioning-and-releases))
 

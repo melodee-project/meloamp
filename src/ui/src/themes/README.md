@@ -15,41 +15,24 @@ This folder contains all theme definitions for the MeloAmp application. Themes c
 - **Theme Selection:**
   - Users can select a theme in the app's Settings page. The selected theme is saved in local storage and applied throughout the app using MUI's `ThemeProvider`.
   - The navigation bar and all UI elements update to reflect the active theme.
-- **Theme Map:**
-  - The app maintains a `themeMap` object that maps theme names (e.g., `rainbow`, `classic`) to their corresponding theme objects. This allows dynamic switching.
+- **Theme Registry:**
+  - `registry.ts` exports `THEME_CATALOG` (id, category and theme value) plus
+    the derived `THEME_MAP`, `THEME_IDS` and `resolveTheme`. The app, settings
+    UI, gallery and tests all resolve themes through the registry; do not
+    declare a second theme map.
 
 ## Adding a New Theme
 
-1. **Create the theme file:**
-   - Copy an existing theme file (e.g., `classicTheme.ts`) and modify the
-     `palette`, `typography`, and `shape` as desired. Save it as
-     `<yourThemeName>Theme.ts`.
-2. **Register it** in `themes/registry.ts` (`THEME_CATALOG`) with a unique id and
-   category.
-3. **Translate it**: add `localThemeGallery.themes.<id>.name` and
-   `.description` to `src/locales/en.json` (other locales fall back to English).
-
-2. **Register the Theme in the App:**
-   - Import your new theme in `App.tsx` and `index.tsx`:
-     ```ts
-     import yourThemeNameTheme from './themes/yourThemeNameTheme';
-     ```
-   - Add it to the `themeMap` object:
-     ```ts
-     const themeMap = {
-       ...
-       yourThemeName: yourThemeNameTheme,
-     };
-     ```
-
-3. **Add to Theme Selection Dropdown:**
-   - In `UserSettings.tsx`, add your theme to the `themes` array:
-     ```ts
-     { label: 'Your Theme Name', value: 'yourThemeName' }
-     ```
-
-4. **Test Your Theme:**
-   - Start the app, go to Settings, and select your new theme. The UI should update to reflect your customizations.
+1. **Create the theme file:** copy an existing theme file (e.g.,
+   `classicTheme.ts`) and modify the `palette`, `typography` and `shape` as
+   desired. Save it as `<yourThemeName>Theme.ts`.
+2. **Register it:** import the theme in `themes/registry.ts` and add a
+   `THEME_CATALOG` entry with a unique id and a category
+   (`classic`, `dark`, `colorful` or `wild`).
+3. **Translate it:** add `localThemeGallery.themes.<id>.name` and
+   `.description` to `src/locales/en.json`. Other locales fall back to English.
+4. **Test it:** start the app, select the theme in Settings or the theme
+   gallery, and run `yarn typecheck`, `yarn lint` and `yarn test`.
 
 ## Tips
 - Use unique and accessible color combinations.
@@ -57,4 +40,5 @@ This folder contains all theme definitions for the MeloAmp application. Themes c
 - For inspiration, see the existing theme files in this folder.
 
 ---
-For more details, see the main project README or the documentation in `docs/requirements.md`.
+For more details, see the main project [README](../../../../README.md) and
+[AGENTS.md](../../../../AGENTS.md).

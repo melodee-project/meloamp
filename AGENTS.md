@@ -54,9 +54,9 @@ python3 scripts/do-prechecks.py --audit  # include `yarn npm audit` (network)
 
 **Production Linux build:**
 ```sh
-./scripts/build-linux.sh                             # AppImage + deb + tar.gz → src/electron/dist/
+./scripts/build-linux.sh                             # AppImage + tar.gz → src/electron/dist/
 CLEAN=1 ./scripts/build-linux.sh                    # full clean
-SKIP_PACKAGE=1 ./scripts/build-linux.sh            # UI build only, no Electron packaging
+SKIP_PACKAGE=1 ./scripts/build-linux.sh            # build + sync UI, no Electron packaging
 ```
 
 ## Package Manager
@@ -103,7 +103,7 @@ corepack prepare yarn@4.14.1 --activate
 - Express 5 is used in `main.js`; route wildcards use `{*splat}` syntax, not `*`.
 - The static server binds `127.0.0.1` but the window loads `http://localhost:<port>` (Melodee CORS allows `localhost:3000/3001/8080`; keep `SHELL_PORT_CANDIDATES` in `helpers.js` in sync). It sends a strict CSP; keep new network origins in mind if you add APIs.
 - The relay is mounted before the SPA catch-all so `/relay/...` never falls through to `index.html`. The configured Melodee base URL lives in `src/ui/src/melodee/server.ts` (`melodee.serverUrl` in storage) and is edited through `MelodeeGate.tsx` / `MelodeeSetupPage.tsx`; the relay refuses non-loopback plain-HTTP targets, metadata addresses, credentials in URLs and cross-origin requests.
-- macOS builds use hardened runtime + `resources/entitlements.mac.plist`; signing/notarization needs `CSC_*`/`APPLE_*` env vars in CI.
+- macOS builds use hardened runtime + `resources/entitlements.mac.plist`; signing/notarization needs `CSC_*`/`APPLE_*` env vars. Without them, CI publishes unsigned artifacts.
 - Fedora AppImage may need `--gtk-version=3` flag.
 
 ## Versioning and releases
@@ -128,11 +128,25 @@ Release prep sets the version and moves the `[Unreleased]` entries under a new
 `## [<version>] - YYYY-MM-DD` heading in the same change. Do not tag or publish
 a release without maintainer approval.
 
+Electron Builder builds only the host architecture when targets are named on
+the command line. Pass `--x64`/`--arm64` explicitly; CI builds Linux and
+Windows x64 and macOS x64 + arm64.
+
+A release is complete only when the tag workflow's `release` job succeeds and
+`gh release view v<version> --json assets` lists:
+
+- Linux: `*.AppImage`, `*.tar.gz`, `latest-linux.yml`
+- Windows: `*-setup.exe`, `*-portable.exe`, `*.zip`, `latest.yml`
+- macOS: x64 and arm64 `*.dmg`/`*.zip`, `latest-mac.yml`
+- `builder-debug.yml`
+
+After a manual upload, verify the release assets' sizes and digests and confirm
+`latest-mac.yml` lists both architectures.
+
 ## CI
 
 GitHub Actions workflow: `.github/workflows/build.yml`
-- Flow: static checks (prechecks --fast) → test → build-ui (Vite) → build-linux / build-windows / build-macos (parallel)
+- Flow: static checks (prechecks --fast) → test → build-ui (Vite) → build-linux / build-windows (x64) and build-macos (x64 + arm64) in parallel → release on tags
 - CI uses Node 22; `yarn install --immutable` must stay clean (lockfiles are committed)
-- Tags matching `v*` must equal `VERSION` and trigger a GitHub Release with all platform artifacts; `-rc.N` tags are marked prerelease
-- Uses Node 22, yarn with immutable lockfile installs
+- On a `v*` tag, the static job verifies the tag equals `VERSION` and `scripts/versioning.py --check` passes; `-rc.N` tags are marked prerelease
 - UI build is Vite; warnings do not fail the build, lint/typecheck gates do

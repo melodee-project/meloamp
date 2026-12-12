@@ -1,6 +1,11 @@
 # MeloAmp Roadmap (Features & Enhancements)
 
-_Last updated: 2026-11-11_
+> **Historical roadmap.** This is a planning record from earlier milestones.
+> Some referenced files and approaches have since been replaced; completed
+> release work is reflected in R0.4. Use [README.md](../README.md) and
+> [AGENTS.md](../AGENTS.md) for current behavior and release conventions.
+
+_Last updated: 2026-12-12_
 
 This roadmap is written for a single primary persona:
 
@@ -142,7 +147,7 @@ You are a coding agent working in this repo: **MeloAmp** (React + MUI UI in `src
 ## R0.1 Fix/replace placeholder UI test suite
 
 **Problem**
-- Current test in [src/ui/src/App.test.tsx](src/ui/src/App.test.tsx) asserts “learn react”, which is not part of MeloAmp.
+- Current test in [src/ui/src/App.test.tsx](../src/ui/src/App.test.tsx) asserts “learn react”, which is not part of MeloAmp.
 
 **Goal**
 - Establish a minimal but meaningful test baseline covering navigation and authenticated/unauthenticated routing.
@@ -151,8 +156,8 @@ You are a coding agent working in this repo: **MeloAmp** (React + MUI UI in `src
 - Add a small test helper that wraps components with Router + ThemeProvider + i18n.
 - Prefer testing routing outcomes rather than pixel-perfect UI.
 - Likely files:
-  - [src/ui/src/App.test.tsx](src/ui/src/App.test.tsx) (replace)
-  - [src/ui/src/setupTests.ts](src/ui/src/setupTests.ts) (extend)
+  - [src/ui/src/App.test.tsx](../src/ui/src/App.test.tsx) (replace)
+  - [src/ui/src/setupTests.ts](../src/ui/src/setupTests.ts) (extend)
 
 **Implementation Tasks**
 - [x] Replace the default CRA test with a smoke test that renders `App` and asserts nav buttons exist.
@@ -176,7 +181,7 @@ You are a coding agent working in this repo: **MeloAmp** (React + MUI UI in `src
 - **axios-mock-adapter**: direct axios instance mocking; simpler but less realistic.
 
 **Implementation Notes**
-- Your axios instance lives in [src/ui/src/api.ts](src/ui/src/api.ts). If using axios-mock-adapter, ensure it attaches to that instance.
+- Your axios instance lives in `src/ui/src/api.ts`. If using axios-mock-adapter, ensure it attaches to that instance.
 
 **Implementation Tasks**
 - [ ] Pick approach (MSW or axios-mock-adapter) and add dependencies.
@@ -196,7 +201,7 @@ You are a coding agent working in this repo: **MeloAmp** (React + MUI UI in `src
   - Dashboard, Artists, Albums, Songs, Playlists, Search, Queue.
 
 **Implementation Notes**
-- Routes are declared in [src/ui/src/App.tsx](src/ui/src/App.tsx).
+- Routes are declared in [src/ui/src/App.tsx](../src/ui/src/App.tsx).
 
 **Implementation Tasks**
 - [ ] Add one test per route rendering (with mocked API data).
@@ -215,17 +220,18 @@ You are a coding agent working in this repo: **MeloAmp** (React + MUI UI in `src
 
 **Implementation Notes**
 - Electron app is in `src/electron`.
-- Packaging uses electron-builder configuration in [src/electron/package.json](src/electron/package.json).
-- Existing scripts: `scripts/build-linux.sh`, `scripts/build-windows.ps1`.
+- Packaging uses electron-builder configuration in [src/electron/package.json](../src/electron/package.json).
+- The GitHub Actions workflow is [.github/workflows/build.yml](../.github/workflows/build.yml). It builds Linux and Windows x64 and macOS x64 + arm64, and publishes on `v<CalVer>` tags.
+- Existing local scripts: `scripts/build-linux.sh`, `scripts/build-windows.ps1`.
 
 **Implementation Tasks**
-- [ ] Add GitHub Actions workflow building UI then electron for 3 OSes.
-- [ ] Upload artifacts (`.AppImage`, `.exe`/`.msi`, `.dmg`).
+- [x] Add GitHub Actions workflow building UI then electron for 3 OSes.
+- [x] Upload artifacts (`.AppImage`, `.tar.gz`, NSIS/portable/`.zip`, and `.dmg`/`.zip` for x64 + arm64).
 - [ ] Cache yarn dependencies for faster builds.
 
 **Test Cases**
-- [ ] CI job runs `yarn build` for UI successfully.
-- [ ] CI job creates electron-builder artifacts.
+- [x] CI job runs `yarn build` for UI successfully.
+- [x] CI job creates electron-builder artifacts.
 
 ---
 
@@ -261,8 +267,8 @@ You are a coding agent working in this repo: **MeloAmp** (React + MUI UI in `src
 - Setting persists across restarts.
 
 **Implementation Notes**
-- Player logic lives in [src/ui/src/pages/Player.tsx](src/ui/src/pages/Player.tsx).
-- Queue state is managed by Zustand in [src/ui/src/queueStore.ts](src/ui/src/queueStore.ts).
+- Player logic lives in [src/ui/src/pages/Player.tsx](../src/ui/src/pages/Player.tsx).
+- Queue state is managed by Zustand in [src/ui/src/queueStore.ts](../src/ui/src/queueStore.ts).
 - Persist the repeat mode either in `userSettings` (preferred) or in `queueState`.
 
 **Implementation Tasks**
@@ -343,7 +349,7 @@ You are a coding agent working in this repo: **MeloAmp** (React + MUI UI in `src
 **Implementation Tasks**
 - [ ] Extend API model if server exposes loudness fields.
 - [ ] Add GainNode in Player audio graph.
-- [ ] Add settings UI in [src/ui/src/pages/UserSettings.tsx](src/ui/src/pages/UserSettings.tsx).
+- [ ] Add settings UI in [src/ui/src/pages/UserSettings.tsx](../src/ui/src/pages/UserSettings.tsx).
 
 **Test Cases**
 - [ ] Unit: normalization toggle changes gain node value.
@@ -389,7 +395,7 @@ You are a coding agent working in this repo: **MeloAmp** (React + MUI UI in `src
 - Actions exist in Album/Artist detail views and Search results.
 
 **Implementation Notes**
-- There is a normalization helper [src/ui/src/components/toQueueSong.ts](src/ui/src/components/toQueueSong.ts).
+- There is a normalization helper [src/ui/src/components/toQueueSong.ts](../src/ui/src/components/toQueueSong.ts).
 
 **Implementation Tasks**
 - [ ] Ensure SongCard exposes all actions.
@@ -436,7 +442,7 @@ You are a coding agent working in this repo: **MeloAmp** (React + MUI UI in `src
   - Mode: Append or Replace
 
 **Implementation Notes**
-- Queue save currently posts to `/Playlists` in [src/ui/src/pages/QueueView.tsx](src/ui/src/pages/QueueView.tsx).
+- Queue save currently posts to `/Playlists` in [src/ui/src/pages/QueueView.tsx](../src/ui/src/pages/QueueView.tsx).
 - You’ll need API endpoints for add/replace songs; if missing, define server work.
 
 **Implementation Tasks**
@@ -460,7 +466,7 @@ You are a coding agent working in this repo: **MeloAmp** (React + MUI UI in `src
 - After create: navigate to playlist detail.
 
 **Implementation Notes**
-- Playlist list page: [src/ui/src/pages/PlaylistManager.tsx](src/ui/src/pages/PlaylistManager.tsx).
+- Playlist list page: [src/ui/src/pages/PlaylistManager.tsx](../src/ui/src/pages/PlaylistManager.tsx).
 
 **Implementation Tasks**
 - [ ] Add create dialog + form validation.
@@ -484,7 +490,7 @@ You are a coding agent working in this repo: **MeloAmp** (React + MUI UI in `src
 - Can change name/description/public and cover image.
 
 **Implementation Notes**
-- Ownership logic already exists in [src/ui/src/detailViews/PlaylistDetailView.tsx](src/ui/src/detailViews/PlaylistDetailView.tsx).
+- Ownership logic already exists in [src/ui/src/detailViews/PlaylistDetailView.tsx](../src/ui/src/detailViews/PlaylistDetailView.tsx).
 
 **Implementation Tasks**
 - [ ] Add edit form + save.

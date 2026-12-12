@@ -1,5 +1,11 @@
 # API Models
 
+> **Historical design note.** This file predates Melodee's native Release/Track
+> vocabulary. The authoritative wire types are
+> [`src/ui/src/melodee/wire.ts`](../src/ui/src/melodee/wire.ts), checked against
+> the vendored [`contracts/openapi/v1/openapi.json`](../contracts/openapi/v1/openapi.json)
+> by `src/ui/src/melodee/contract.test.ts`.
+
 This file defines TypeScript interfaces for a music application, including user profiles, artists, albums, songs, playlists and scrobbling. Also included are interfaces for paginated responses and login requests/responses.The interfaces are designed to be used with the Melodee RESTful API, allowing for structured data exchange between MeloAmp and Melodee.
 
 In some models there are image URls

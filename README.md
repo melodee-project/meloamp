@@ -83,13 +83,26 @@ Check the [GitHub Releases page](https://github.com/melodee-project/meloamp/rele
 
 The release workflow is configured to produce:
 
-| Platform | Formats |
-| --- | --- |
-| Linux | AppImage, `tar.gz` |
-| Windows | NSIS installer, portable, `zip` |
-| macOS | DMG, `zip` (x64 and arm64) |
+| Platform | Architecture | Formats |
+| --- | --- | --- |
+| Linux | x64 | AppImage, `tar.gz` |
+| Windows | x64 | NSIS installer, portable, `zip` |
+| macOS | x64 and arm64 | DMG, `zip` |
 
-The workflow defines Windows and macOS package jobs on native runners; a successful `v*` tag run publishes the artifacts. Release tags use Calendar Versioning as `vYYYY.M.PATCH` (for example `v2026.12.0`), and the root [`VERSION`](VERSION) file is authoritative. The latest release may lag `main`. The documented local packaging path is Linux.
+The workflow builds each platform on its native runner; a `v*` tag that matches the root `VERSION` publishes the artifacts to a GitHub Release. The latest release may lag `main`. The documented local packaging path is Linux.
+
+### Versioning
+
+Releases use [Calendar Versioning](https://calver.org/) as `YYYY.M.PATCH` (an unpadded month, with the patch sequence resetting to zero each month), the same application track as the other Melodee applications. Release candidates append `-rc.N` and are published as prereleases. Tags are `v<version>` (for example `v2026.12.0`).
+
+The root [`VERSION`](VERSION) file is authoritative. `src/ui/package.json` and `src/electron/package.json` must match it, and `CHANGELOG.md` records each release. From the repository root:
+
+```sh
+python3 scripts/versioning.py --check   # verify VERSION, manifests and CHANGELOG
+python3 scripts/versioning.py --next    # print the next CalVer
+```
+
+See [AGENTS.md](AGENTS.md#versioning-and-releases) for the release procedure and the artifact checklist.
 
 ### Build from source
 
@@ -103,6 +116,8 @@ corepack prepare yarn@4.14.1 --activate
 (cd src/ui && yarn install)
 (cd src/electron && yarn install)
 ```
+
+Then build the UI and start the Electron shell as shown in [Run the Electron shell](#run-the-electron-shell), or produce a Linux package with [`scripts/build-linux.sh`](scripts/build-linux.sh). See [Build and package](#build-and-package) for the full packaging commands.
 
 ## Quick start
 
@@ -158,9 +173,10 @@ On Windows, use Git Bash/WSL for `rsync`, or copy `src/ui/build` to `src/electro
 src/
   ui/       React 19 + MUI 9 + Zustand frontend (Vite; tests with Vitest)
   electron/ Electron main process, preload, relay, and Electron Builder config
-scripts/    build-linux.sh and the quality gates (check.py, do-prechecks.py)
+scripts/    build scripts, versioning.py, and the quality gates
 contracts/  vendored Melodee OpenAPI artifact
 design/     engineering notes, requirements, and roadmap
+VERSION     CalVer release version (authoritative)
 AGENTS.md   contributor conventions and architecture rules
 ```
 
@@ -209,19 +225,21 @@ CLEAN=1 ./scripts/build-linux.sh        # clean dist/build first
 SKIP_PACKAGE=1 ./scripts/build-linux.sh # build + sync Electron assets, no packaging
 ```
 
-Cross-platform Electron Builder commands, from `src/electron`:
+Cross-platform Electron Builder commands, from `src/electron` (run each on its target OS):
 
 ```sh
-yarn electron-builder --linux AppImage tar.gz --publish never
-yarn electron-builder --win nsis portable zip --publish never
-yarn electron-builder --mac dmg zip --publish never
+yarn electron-builder --linux AppImage tar.gz --x64 --publish never
+yarn electron-builder --win nsis portable zip --x64 --publish never
+yarn electron-builder --mac dmg zip --x64 --arm64 --publish never
 ```
 
-Code signing and notarization use the standard Electron Builder environment variables (`CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`). Unsigned local builds work but trigger OS warnings.
+Pass the architecture flags explicitly: when targets are named on the command line, Electron Builder builds only the host architecture unless `--x64`/`--arm64` is given, even if `build.*.target.arch` lists more than one. CI builds Linux and Windows x64, and macOS x64 and arm64.
+
+Code signing and notarization use the standard Electron Builder environment variables (`CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`). Without those secrets, both local and CI packages are unsigned and the operating system may warn on first launch.
 
 ### CI
 
-The GitHub Actions workflow is [.github/workflows/build.yml](.github/workflows/build.yml). It runs static gates and the dependency audit, UI tests with coverage, a Vite build, and Linux/Windows/macOS package jobs. On a `v*` tag that matches the root `VERSION`, it publishes the artifacts to a GitHub Release. See the [Actions tab](https://github.com/melodee-project/meloamp/actions/workflows/build.yml) for the current run status.
+The GitHub Actions workflow is [.github/workflows/build.yml](.github/workflows/build.yml). It runs static gates and the dependency audit, UI tests with coverage, a Vite build, and Linux/Windows/macOS package jobs. The macOS job builds both x64 and arm64. A `v*` tag must match the root `VERSION` and have a matching CHANGELOG section; the static job enforces both before the release job publishes every artifact. Prerelease tags ending in `-rc.N` are published as prereleases. See the [Actions tab](https://github.com/melodee-project/meloamp/actions/workflows/build.yml) for the current run status.
 
 ### Dependency and test notes
 
