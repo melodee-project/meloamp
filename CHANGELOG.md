@@ -9,6 +9,13 @@ month). Releases before `2026.12.0` keep their Semantic Versioning numbers.
 
 ## [Unreleased]
 
+### Fixed
+- **macOS Intel builds are produced again.** Passing explicit `--mac dmg zip`
+  targets made electron-builder build only the runner's native architecture
+  (arm64 on the current `macos-latest` image), so releases lacked the x64
+  DMG/ZIP declared by `build.mac.target.arch`. The macOS job now requests
+  `--x64 --arm64` explicitly.
+
 ## [2026.12.0] - 2026-12-12
 
 ### Added

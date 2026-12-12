@@ -277,7 +277,7 @@ jobs:
 
       - name: Build macOS packages
         working-directory: src/electron
-        run: yarn electron-builder --mac dmg zip --publish never
+        run: yarn electron-builder --mac dmg zip --x64 --arm64 --publish never
 
       - name: Upload macOS artifacts
         uses: actions/upload-artifact@v4
