@@ -10,6 +10,19 @@
 
 const id = (value: string) => encodeURIComponent(value);
 
+/**
+ * Sort fields `GET /api/v1/tracks` accepts, and their order in the contract's
+ * `sort` enum. Kept here (next to the path table) so `api.ts`, the Tracks page
+ * and the contract guard all read the same list; `album`, `genre`, `duration`
+ * and `track_number` are rejected by Melodee with `400 invalid_sort`.
+ */
+export const TRACK_SORT_FIELDS = ['title', 'artist', 'release', 'year'] as const;
+export type TrackSortField = (typeof TRACK_SORT_FIELDS)[number];
+
+/** Direction values `GET /api/v1/tracks` accepts (`direction` in the contract). */
+export const TRACK_SORT_DIRECTIONS = ['asc', 'desc'] as const;
+export type TrackSortDirection = (typeof TRACK_SORT_DIRECTIONS)[number];
+
 export const MELODEE_ROUTES = {
   /** Authenticated service descriptor: paging and play-policy facts. */
   capabilities: () => '/capabilities',

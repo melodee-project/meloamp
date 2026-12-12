@@ -407,6 +407,7 @@
     "sortBy": "Sort by",
     "name": "Name",
     "title": "Title",
+    "artist": "Artist",
     "trackNumber": "Track Number",
     "album": "Release",
     "releaseDate": "Release Date",

@@ -23,7 +23,7 @@ import { dirname, resolve } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { MELODEE_ROUTES } from './routes';
+import { MELODEE_ROUTES, TRACK_SORT_DIRECTIONS, TRACK_SORT_FIELDS } from './routes';
 
 const CONTRACT_RELATIVE = 'contracts/openapi/v1/openapi.json';
 const PROVENANCE_RELATIVE = 'contracts/openapi/v1/PROVENANCE.json';
@@ -323,6 +323,32 @@ describe('contract path resolution', () => {
     expect(contractPathFor('/tracks/not-a-real-route')).toBe('/api/v1/tracks/{track_id}');
     expect(contractPathFor('/playlist-evaluations/eval-1/snapshot')).toBe(
       '/api/v1/playlist-evaluations/{evaluation_id}/snapshot',
+    );
+  });
+});
+
+interface QueryParameter {
+  name: string;
+  in: string;
+  schema?: { enum?: (string | null)[] };
+}
+
+/** One declared query parameter of a contract operation. */
+function contractQueryParameter(path: string, method: string, name: string): QueryParameter | undefined {
+  const operation = contract.paths[path]?.[method] as { parameters?: QueryParameter[] } | undefined;
+  return operation?.parameters?.find((parameter) => parameter.in === 'query' && parameter.name === name);
+}
+
+describe('query parameter enums against the Melodee contract', () => {
+  it('the Tracks sort fields are exactly the contract enum', () => {
+    expect([...TRACK_SORT_FIELDS]).toEqual(
+      contractQueryParameter('/api/v1/tracks', 'get', 'sort')?.schema?.enum,
+    );
+  });
+
+  it('the Tracks direction values are exactly the contract enum', () => {
+    expect([...TRACK_SORT_DIRECTIONS]).toEqual(
+      contractQueryParameter('/api/v1/tracks', 'get', 'direction')?.schema?.enum,
     );
   });
 });

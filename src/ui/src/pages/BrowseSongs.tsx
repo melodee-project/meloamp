@@ -27,14 +27,13 @@ import ErrorState from '../components/ErrorState';
 import { useMelodeeCursorList } from '../hooks/useMelodeeCursorList';
 import { melodeeApi } from '../melodee/api';
 import { songFromCatalog } from '../melodee/catalogView';
+import type { TrackSortDirection, TrackSortField } from '../melodee/routes';
 import type { Song } from '../apiModels';
-
-type TrackSortField = 'title' | 'album' | 'year' | 'duration';
 
 export default function BrowseSongs() {
   const { t } = useTranslation();
   const [sortBy, setSortBy] = useState<TrackSortField>('title');
-  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+  const [sortDirection, setSortDirection] = useState<TrackSortDirection>('asc');
 
   const load = React.useCallback(
     async (params: { limit: number; cursor?: string }, signal: AbortSignal) => {
@@ -76,9 +75,9 @@ export default function BrowseSongs() {
               onChange={(event) => handleSortChange(event.target.value as TrackSortField)}
             >
               <MenuItem value="title">{t('sort.title')}</MenuItem>
-              <MenuItem value="album">{t('sort.album')}</MenuItem>
+              <MenuItem value="artist">{t('sort.artist')}</MenuItem>
+              <MenuItem value="release">{t('sort.album')}</MenuItem>
               <MenuItem value="year">{t('sort.year')}</MenuItem>
-              <MenuItem value="duration">{t('sort.duration')}</MenuItem>
             </Select>
           </FormControl>
           <IconButton

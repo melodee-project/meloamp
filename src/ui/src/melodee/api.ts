@@ -9,6 +9,7 @@
 
 import { melodeeDelete, melodeeGet, melodeePost, melodeePut, melodeeRequest } from './http';
 import { MELODEE_ROUTES as R } from './routes';
+import type { TrackSortDirection, TrackSortField } from './routes';
 import type {
   WireArtistDetail,
   WireArtistFavorite,
@@ -118,8 +119,8 @@ export const melodeeApi = {
       release?: string;
       genre?: string;
       year?: number;
-      sort?: 'title' | 'artist' | 'album' | 'year' | 'genre' | 'duration' | 'track_number';
-      direction?: 'asc' | 'desc';
+      sort?: TrackSortField;
+      direction?: TrackSortDirection;
     } = {},
     signal?: AbortSignal,
   ) => melodeeGet<WireTrackPage>(R.tracks() + qs(params), signal),
