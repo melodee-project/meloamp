@@ -71,18 +71,13 @@ async function mapWithConcurrency<T, R>(
 }
 
 /**
- * The 1.4.x Release detail publishes the caller's favorite state in
- * `listenerState`; the top-level `favorite` field of the older contract is not
- * present. Prefer whichever the server supplied.
+ * A Release detail nests the caller's rating in `listenerState`, but publishes
+ * no summary Track totals; `albumFromCatalog` derives the count from the
+ * memberships and leaves the duration hidden until each Track is resolved.
  */
 function withListenerState(album: Album, detail: WireReleaseDetail): Album {
-  // 1.4.x omits the summary totals from the detail; the complete membership
-  // list still gives an exact Track count without inventing a duration.
-  const trackCount = detail.trackCount ?? detail.tracks?.length ?? album.songCount;
   return {
     ...album,
-    songCount: trackCount,
-    userStarred: detail.listenerState?.favorite ?? album.userStarred,
     userRating: detail.listenerState?.rating ?? album.userRating,
   };
 }

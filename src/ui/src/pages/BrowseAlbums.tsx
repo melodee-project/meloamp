@@ -21,7 +21,7 @@ export default function BrowseAlbums() {
 
   const load = React.useCallback(async (params: PageParams, signal: AbortSignal) => {
     const page = await melodeeApi.releases(params, signal);
-    return { items: page.items.map(albumFromCatalog), nextCursor: page.nextCursor ?? null };
+    return { items: page.items.map((release) => albumFromCatalog(release)), nextCursor: page.nextCursor ?? null };
   }, []);
 
   const { items, loading, loadingMore, error, hasMore, loadMore, reload } = useMelodeeCursorList<Album>({

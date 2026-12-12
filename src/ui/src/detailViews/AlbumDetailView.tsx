@@ -32,6 +32,7 @@ import { useApiEffect } from '../hooks/useApiEffect';
 import { getErrorMessage } from '../utils/errors';
 import { melodeeApi } from '../melodee/api';
 import { albumFromCatalog, artistFromCatalog, songFromMembership } from '../melodee/catalogView';
+import { trackDurationsFor } from '../melodee/trackDetails';
 import { toQueueSong } from '../components/toQueueSong';
 import { useQueueStore } from '../queueStore';
 import type { Album, Artist, Song } from '../apiModels';
@@ -62,31 +63,22 @@ export default function AlbumDetailView() {
       try {
         const detail = await melodeeApi.release(id, signal);
         if (signal.aborted) return;
-        // A Track reference may omit its duration on servers that predate the
-        // Release summary totals. Resolve only the gaps so the page never shows
-        // a placeholder when the Track detail knows the real length.
-        const missing = detail.tracks.filter((membership) => membership.track.durationMs == null);
-        const resolved = await Promise.all(
-          missing.map(async (membership) => {
-            try {
-              const track = await melodeeApi.track(membership.track.id, signal);
-              return [membership.track.id, track.durationMs ?? null] as const;
-            } catch {
-              return [membership.track.id, null] as const;
-            }
-          }),
+        // Melodee 1.7.0's Release memberships are `{id, title}` and publish no
+        // duration. Resolve them through the bounded, session-cached helper so
+        // a large set opens at most six requests and a revisit is cache-only.
+        const durations = await trackDurationsFor(
+          detail.tracks.map((membership) => membership.track.id),
+          signal,
         );
         if (signal.aborted) return;
-        const durations = new Map(resolved);
-        const tracks = detail.tracks.map((membership) => ({
-          ...membership,
-          track: { ...membership.track, durationMs: membership.track.durationMs ?? durations.get(membership.track.id) ?? null },
-        }));
-        const withDurations = { ...detail, tracks };
-        setRelease(withDurations);
-        setAlbum(albumFromCatalog(withDurations));
+        setRelease(detail);
+        setAlbum(albumFromCatalog(detail, { trackDurations: durations }));
         setArtist(artistFromCatalog(detail.mainArtist));
-        setSongs(tracks.map((membership) => songFromMembership(membership, withDurations)));
+        setSongs(
+          detail.tracks.map((membership) => (
+            songFromMembership(membership, detail, durations.get(membership.track.id))
+          )),
+        );
       } catch (cause) {
         if (signal.aborted) return;
         setError(getErrorMessage(cause, t('albumDetail.loadError', 'Failed to load release.')));

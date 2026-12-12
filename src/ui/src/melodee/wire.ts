@@ -121,17 +121,14 @@ export interface WireRatedReleasePage {
 /** @schema ReleaseDetail */
 export interface WireReleaseDetail {
   classification: string;
-  favorite: boolean;
   id: string;
   kind: string;
   mainArtist: WireArtist;
   originalYear: number;
   revision: number;
   title: string;
-  trackCount: number;
   tracks: WireMembership[];
   listenerState?: WireListenerState;
-  totalDurationMs: number;
 }
 
 /** @schema PageTrack */
@@ -154,7 +151,6 @@ export interface WireTrackDetail {
   durationMs?: number | null;
   listenerState?: WireListenerState;
   preferredAsset?: WirePreferredAsset;
-  trackNumber?: number | null;
 }
 
 /** @schema Search */
@@ -433,18 +429,12 @@ export interface WireArtistAlias {
 /** @schema Release */
 export interface WireRelease {
   classification: string;
-  /** Current-account favorite state for the Release. */
-  favorite: boolean;
   id: string;
   kind: string;
   mainArtist: WireArtist;
   originalYear: number;
   revision: number;
   title: string;
-  /** Number of Tracks on the Release. */
-  trackCount: number;
-  /** Sum of the Release's known Track durations, in milliseconds. */
-  totalDurationMs: number;
 }
 
 /** @schema Membership */
@@ -463,11 +453,6 @@ export interface WireTrack {
   id: string;
   title: string;
   durationMs?: number | null;
-  /**
-   * Position on the Track's primary Release. Null when the Track has no
-   * canonical membership, so a bare row never renders a made-up `#0`.
-   */
-  trackNumber?: number | null;
 }
 
 /** @schema PreferredAsset */
@@ -687,10 +672,7 @@ export type WireAutomationScope =
 export interface WireTrackRef {
   id: string;
   title: string;
-  /** Known preferred-asset duration, so a Release page can show each Track's time. */
-  durationMs?: number | null;
 }
-
 
 /** `GET /api/v1/auth/principal` — the account behind the presented credential. */
 /** @schema Principal */

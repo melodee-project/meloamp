@@ -8,6 +8,7 @@ import { setupApiMock, cleanupApiMock } from '../test/apiMock';
 import { MOCK_RELEASE_DETAIL, MOCK_TRACK_DETAIL } from '../test/melodeeFixtures';
 import { relayJson, setupRelayFetchMock } from '../test/relayFetchMock';
 import { testI18n } from '../test/testUtils';
+import { clearTrackDetailCache } from '../melodee/trackDetails';
 
 const theme = createTheme({ palette: { mode: 'light' } });
 
@@ -25,6 +26,9 @@ const renderWithProviders = (ui: React.ReactElement, { route = '/' } = {}) => re
 
 describe('AlbumDetailView', () => {
   beforeEach(() => {
+    // The detail cache is session-wide on purpose; a test that overrides a
+    // Track fixture would otherwise observe the previous test's duration.
+    clearTrackDetailCache();
     setupApiMock();
   });
 
@@ -44,11 +48,18 @@ describe('AlbumDetailView', () => {
   });
 
   test('displays tracks section with real track durations', async () => {
+    setupRelayFetchMock({
+      'GET /releases/release-1': () => relayJson(200, MOCK_RELEASE_DETAIL),
+      'GET /tracks/track-1': () =>
+        relayJson(200, { ...MOCK_TRACK_DETAIL, id: 'track-1', title: 'Song One', durationMs: 180_000 }),
+      'GET /tracks/track-2': () =>
+        relayJson(200, { ...MOCK_TRACK_DETAIL, id: 'track-2', title: 'Song Two', durationMs: 200_000 }),
+    });
     renderWithProviders(<AlbumDetailView />, { route: '/albums/release-1' });
     await waitFor(() => {
       expect(screen.getByText('Tracks')).toBeInTheDocument();
     });
-    expect(screen.getByText('3:00')).toBeInTheDocument();
+    expect(await screen.findByText('3:00')).toBeInTheDocument();
     expect(screen.getByText('3:20')).toBeInTheDocument();
     expect(screen.queryByText('--:--')).not.toBeInTheDocument();
   });

@@ -55,7 +55,7 @@ export default function ArtistDetailView() {
         const detail = await melodeeApi.artist(id, { limit: 100 }, signal);
         if (signal.aborted) return;
         setArtist(artistFromCatalog(detail));
-        setAlbums(detail.releases.items.map(albumFromCatalog));
+        setAlbums(detail.releases.items.map((release) => albumFromCatalog(release)));
         setListenerState(detail.listenerState);
       } catch (cause) {
         if (signal.aborted) return;

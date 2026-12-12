@@ -17,6 +17,7 @@
  * point: the failure names the schema, and the types change in the same commit.
  */
 
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
@@ -25,6 +26,7 @@ import { describe, expect, it } from 'vitest';
 import { MELODEE_ROUTES } from './routes';
 
 const CONTRACT_RELATIVE = 'contracts/openapi/v1/openapi.json';
+const PROVENANCE_RELATIVE = 'contracts/openapi/v1/PROVENANCE.json';
 
 /**
  * Walk up from the working directory to the repository root.
@@ -46,7 +48,30 @@ function findRepositoryRoot(): string {
 const ROOT = findRepositoryRoot();
 /** Where the client source lives, relative to the repository root. */
 const HERE = resolve(ROOT, 'src/ui/src/melodee');
-const contract = JSON.parse(readFileSync(resolve(ROOT, CONTRACT_RELATIVE), 'utf8')) as Contract;
+const CONTRACT_PATH = resolve(ROOT, CONTRACT_RELATIVE);
+const contractBytes = readFileSync(CONTRACT_PATH);
+const contract = JSON.parse(contractBytes.toString('utf8')) as Contract;
+
+/**
+ * The upstream record that makes a local edit to the vendored artifact fail CI.
+ *
+ * `PROVENANCE.json` is copied from Melodee alongside the contract. It names the
+ * contract version and the digest of the exact bytes Melodee published, so a
+ * hand edit that updates `openapi.json` without re-vendoring provenance is
+ * detected here instead of silently changing the surface the client is checked
+ * against.
+ */
+interface Provenance {
+  contractVersion: string;
+  artifactSha256: string;
+  sourceRepository: string;
+  sourcePath: string;
+}
+const provenance = JSON.parse(readFileSync(resolve(ROOT, PROVENANCE_RELATIVE), 'utf8')) as Provenance;
+
+function sha256(bytes: Buffer): string {
+  return createHash('sha256').update(bytes).digest('hex');
+}
 
 interface SchemaObject {
   type?: string;
@@ -60,6 +85,7 @@ interface SchemaObject {
 }
 
 interface Contract {
+  info: { version: string };
   paths: Record<string, Record<string, unknown>>;
   components: { schemas: Record<string, SchemaObject> };
 }
@@ -120,6 +146,21 @@ function declaredInterfaces(file: string): DeclaredInterface[] {
 }
 
 const WIRES = [...declaredInterfaces('wire.ts'), ...declaredInterfaces('capabilities.ts')];
+
+describe('the vendored artifact matches Melodee', () => {
+  it('carries the upstream contract version', () => {
+    expect(contract.info.version).toBe(provenance.contractVersion);
+  });
+
+  it('is byte-for-byte the artifact the provenance digest names', () => {
+    expect(sha256(contractBytes)).toBe(provenance.artifactSha256);
+  });
+
+  it('records where the artifact came from', () => {
+    expect(provenance.sourceRepository).toBeTruthy();
+    expect(provenance.sourcePath).toBe('api/openapi/v1/openapi.json');
+  });
+});
 
 describe('wire types against the Melodee contract', () => {
   it('annotates every wire interface with a contract schema', () => {
@@ -233,14 +274,58 @@ const OPERATIONS: { route: string; path: string; methods: string[] }[] = [
   { route: 'notificationsReadAll', path: MELODEE_ROUTES.notificationsReadAll(), methods: ['put'] },
 ];
 
-/** Match a built path onto a contract path template (`{id}` matches one segment). */
-function contractPathFor(path: string): string | undefined {
-  return Object.keys(contract.paths).find((template) => {
-    const suffix = template.startsWith('/api/v1') ? template.slice('/api/v1'.length) : template;
-    const pattern = `^${suffix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\\\{[^}]+\\\}/g, '[^/]+')}$`;
-    return new RegExp(pattern).test(path);
-  });
+/** Strip the shared `/api/v1` prefix so a route can be compared as built. */
+function contractSuffix(template: string): string {
+  return template.startsWith('/api/v1') ? template.slice('/api/v1'.length) : template;
 }
+
+/** Compile one contract template into a matcher (`{id}` matches one segment). */
+function pathPattern(suffix: string): RegExp {
+  const pattern = `^${suffix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\\\{[^}]+\\\}/g, '[^/]+')}$`;
+  return new RegExp(pattern);
+}
+
+/**
+ * Match a built path onto the most specific contract path template.
+ *
+ * Exact literal templates win outright: `/tracks/random` must resolve to the
+ * contract's literal `/tracks/random`, never to the earlier `{track_id}`
+ * template that also matches it. Among parameterized templates the one with the
+ * fewest placeholders — and then the longest literal text — wins, so a nested
+ * path never collapses onto a shallower sibling.
+ */
+function contractPathFor(path: string): string | undefined {
+  const exact = Object.keys(contract.paths).find((template) => contractSuffix(template) === path);
+  if (exact) return exact;
+
+  const parameterCount = (value: string) => (value.match(/\{[^}]+\}/g) ?? []).length;
+  const candidates = Object.keys(contract.paths)
+    .filter((template) => {
+      const suffix = contractSuffix(template);
+      return suffix.includes('{') && pathPattern(suffix).test(path);
+    })
+    .sort((left, right) => {
+      const leftSuffix = contractSuffix(left);
+      const rightSuffix = contractSuffix(right);
+      return parameterCount(leftSuffix) - parameterCount(rightSuffix)
+        || rightSuffix.length - leftSuffix.length;
+    });
+  return candidates[0];
+}
+
+describe('contract path resolution', () => {
+  it('prefers a literal template over a parameterized sibling', () => {
+    expect(contractPathFor('/tracks/random')).toBe('/api/v1/tracks/random');
+    expect(contractPathFor('/playlists/definitions')).toBe('/api/v1/playlists/definitions');
+  });
+
+  it('still resolves genuinely parameterized paths', () => {
+    expect(contractPathFor('/tracks/not-a-real-route')).toBe('/api/v1/tracks/{track_id}');
+    expect(contractPathFor('/playlist-evaluations/eval-1/snapshot')).toBe(
+      '/api/v1/playlist-evaluations/{evaluation_id}/snapshot',
+    );
+  });
+});
 
 describe('routes against the Melodee contract', () => {
   for (const operation of OPERATIONS) {

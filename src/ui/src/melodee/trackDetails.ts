@@ -85,13 +85,62 @@ export function songWithTrackDetail(track: WireTrack, detail: WireTrackDetail): 
         : null,
     }),
     userRating: detail.listenerState?.rating ?? 0,
-    songNumber: detail.trackNumber ?? track.trackNumber ?? 0,
+    // Position comes from the canonical membership; a bare Track summary has
+    // none and must not render a made-up `#0`.
+    songNumber: membership?.position ?? 0,
   };
 }
 
 /** Convert a Track detail into the card model, including listener state. */
 export function songFromTrackDetail(detail: WireTrackDetail): Song {
   return songWithTrackDetail(detail, detail);
+}
+
+/**
+ * Resolve a set of Track durations through the same bounded, cached detail
+ * read that backs `songsFromTracks`.
+ *
+ * Release memberships publish only `{id, title}` in Melodee 1.7.0, so a Release
+ * page that wants to show each row's time asks here. At most `concurrency`
+ * requests are in flight and a failed or aborted detail leaves that id mapping
+ * to `null`; the caller still renders the row, just without a duration.
+ */
+export async function trackDurationsFor(
+  trackIds: readonly string[],
+  signal: AbortSignal,
+  concurrency = 6,
+): Promise<Map<string, number | null>> {
+  const ids = [...new Set(trackIds)];
+  const durations = new Map<string, number | null>();
+  let next = 0;
+
+  const worker = async () => {
+    for (;;) {
+      if (signal.aborted) return;
+      const index = next;
+      next += 1;
+      if (index >= ids.length) return;
+      const trackId = ids[index];
+      const cached = readCached(trackId);
+      if (cached) {
+        durations.set(trackId, cached.durationMs ?? null);
+        continue;
+      }
+      try {
+        const detail = await melodeeApi.track(trackId, signal);
+        if (signal.aborted) return;
+        writeCached(trackId, detail);
+        durations.set(trackId, detail.durationMs ?? null);
+      } catch {
+        if (signal.aborted) return;
+        durations.set(trackId, null);
+      }
+    }
+  };
+
+  const workers = Math.min(Math.max(1, concurrency), ids.length);
+  await Promise.all(Array.from({ length: workers }, () => worker()));
+  return durations;
 }
 
 /**

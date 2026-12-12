@@ -43,11 +43,12 @@ describe('BrowseSongs', () => {
     expect(await screen.findByText('Song One')).toBeInTheDocument();
   });
 
-  test('shows the real track number rather than #0', async () => {
+  test('shows durations without inventing a Release position', async () => {
     renderWithProviders(<BrowseSongs />);
-    expect(await screen.findByText('3:00 | #1')).toBeInTheDocument();
-    expect(screen.getByText('3:20 | #2')).toBeInTheDocument();
-    expect(screen.queryByText(/#0\b/)).not.toBeInTheDocument();
+    expect(await screen.findByText('3:00')).toBeInTheDocument();
+    expect(screen.getByText('3:20')).toBeInTheDocument();
+    // A bare `Track` summary has no track number; never render `#0` or `#1`.
+    expect(screen.queryByText(/#[0-9]\b/)).not.toBeInTheDocument();
   });
 
   test('omits the number when a bare Track has no Release position', async () => {

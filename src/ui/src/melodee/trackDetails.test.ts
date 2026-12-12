@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { melodeeApi } from './api';
 import { mockTrack, mockTrackDetail } from '../test/melodeeFixtures';
-import { songsFromTracks, songFromTrackDetail } from './trackDetails';
+import { songsFromTracks, songFromTrackDetail, trackDurationsFor } from './trackDetails';
 
 const membership = (overrides: Record<string, unknown> = {}) => ({
   id: 'membership-1',
@@ -34,7 +34,6 @@ describe('songFromTrackDetail', () => {
       ],
       favorite: true,
       listenerState: { favorite: true, rating: 5, disliked: false, pinned: false },
-      trackNumber: 3,
     });
 
     const song = songFromTrackDetail(detail);
@@ -105,5 +104,44 @@ describe('songsFromTracks', () => {
 
     expect(spy).not.toHaveBeenCalled();
     expect(songs[0].id).toBe(track.id);
+  });
+});
+
+describe('trackDurationsFor', () => {
+  it('bounds concurrent detail reads to six and reuses the session cache', async () => {
+    let inFlight = 0;
+    let peak = 0;
+    const spy = vi.spyOn(melodeeApi, 'track').mockImplementation(async (id: string) => {
+      inFlight += 1;
+      peak = Math.max(peak, inFlight);
+      await new Promise((resolve) => setTimeout(resolve, 2));
+      inFlight -= 1;
+      return mockTrackDetail({ ...mockTrack({ id }), durationMs: 90_000 });
+    });
+    const ids = Array.from({ length: 20 }, (_, index) => `duration-track-${index}`);
+    const signal = new AbortController().signal;
+
+    const durations = await trackDurationsFor(ids, signal);
+    expect(peak).toBeLessThanOrEqual(6);
+    expect(durations.size).toBe(20);
+    expect([...durations.values()].every((value) => value === 90_000)).toBe(true);
+
+    await trackDurationsFor(ids, signal);
+    expect(spy).toHaveBeenCalledTimes(20);
+  });
+
+  it('leaves a failed detail unknown instead of failing the release', async () => {
+    vi.spyOn(melodeeApi, 'track').mockRejectedValue(new Error('track detail unavailable'));
+    const durations = await trackDurationsFor(['duration-broken'], new AbortController().signal);
+    expect(durations.get('duration-broken')).toBeNull();
+  });
+
+  it('issues no requests once the signal is aborted', async () => {
+    const spy = vi.spyOn(melodeeApi, 'track');
+    const controller = new AbortController();
+    controller.abort();
+    const durations = await trackDurationsFor(['duration-aborted'], controller.signal);
+    expect(spy).not.toHaveBeenCalled();
+    expect(durations.size).toBe(0);
   });
 });

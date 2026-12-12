@@ -7,13 +7,15 @@
  * that translation happens, so a card never has to know which API produced its
  * row.
  *
- * Facts the CMA read contract does not publish yet stay empty rather than being
+ * Facts the native read contract does not publish stay empty rather than being
  * invented:
- *   - catalog artwork is only published for playlists, so release/artist cards
- *     render their placeholder;
- *   - artist and release lists carry no play/song counts;
- *   - a bare track row carries no artist or release name — the caller must pass
- *     the context it actually knows.
+ *   - catalog artwork is served for Artists, Releases, Tracks and Playlists by
+ *     `GET /api/v1/artworks/{owner_kind}/{owner_id}`, so every card can address
+ *     its own image through the same-origin relay;
+ *   - artist lists carry no play/song counts; a Release summary carries no Track
+ *     totals, so those cards hide the line (`-1`) instead of claiming zero;
+ *   - a bare track row carries no artist, release name or track number — the
+ *     caller must pass the context it actually knows.
  */
 
 import type { Album, Artist, Playlist, Song } from '../apiModels';
@@ -87,14 +89,32 @@ export function artistFromCatalog(artist: WireArtist | WireArtistDetail): Artist
   };
 }
 
-export function albumFromCatalog(release: WireRelease | WireReleaseDetail): Album {
+export interface AlbumTotals {
+  /**
+   * Durations resolved from `GET /tracks/{id}` for memberships whose Track
+   * reference carries none. Melodee 1.7.0's `TrackRef` is `{id, title}`, so a
+   * Release page supplies this map after its bounded detail lookups.
+   */
+  trackDurations?: ReadonlyMap<string, number | null>;
+}
+
+export function albumFromCatalog(
+  release: WireRelease | WireReleaseDetail,
+  totals: AlbumTotals = {},
+): Album {
   const artwork = catalogArtworkUrl('release', release.id);
-  // The native Release summary publishes its own totals; the detail's
-  // memberships are the same set, so both paths agree.
-  // A server that predates the published totals omits them; keep the value
-  // unknown (-1) so the card hides the line instead of claiming "0 tracks".
-  const songCount = release.trackCount ?? -1;
-  const durationMs = release.totalDurationMs ?? -1;
+  // A summary publishes no Track totals. The detail publishes its memberships,
+  // and the page resolves their durations separately; only show a total when
+  // every Track's length is known, so a partial sum never understates a set.
+  const detail = 'tracks' in release ? release : null;
+  const songCount = detail ? detail.tracks.length : -1;
+  const trackDurations = detail
+    ? detail.tracks.map((membership) => totals.trackDurations?.get(membership.track.id) ?? null)
+    : [];
+  const durationMs =
+    trackDurations.length > 0 && trackDurations.every((value): value is number => typeof value === 'number' && value >= 0)
+      ? trackDurations.reduce((total, value) => total + value, 0)
+      : -1;
   return {
     ...UNKNOWN_ALBUM,
     id: release.id,
@@ -107,7 +127,7 @@ export function albumFromCatalog(release: WireRelease | WireReleaseDetail): Albu
       name: release.mainArtist.name,
     },
     releaseYear: release.originalYear,
-    userStarred: release.favorite ?? false,
+    userStarred: detail?.listenerState?.favorite ?? false,
     songCount,
     durationMs,
     durationFormatted: formatDuration(durationMs),
@@ -147,10 +167,7 @@ export function albumFromRatedRelease(rated: WireRatedRelease): Album {
       classification: '',
       originalYear: 0,
       revision: 0,
-      favorite: false,
       mainArtist: { id: '', name: rated.mainArtist },
-      trackCount: -1,
-      totalDurationMs: -1,
     }),
     userRating: rated.rating,
   };
@@ -182,7 +199,8 @@ export function songFromCatalog(track: WireTrack, context: TrackContext = {}): S
     durationFormatted: formatDuration(track.durationMs),
     userStarred: context.favorite ?? track.favorite,
     userRating: 0,
-    songNumber: track.trackNumber ?? 0,
+    // A bare Track summary carries no Release position; the card hides a zero.
+    songNumber: 0,
     bitrate: 0,
     playCount: 0,
     createdAt: '',
@@ -192,14 +210,18 @@ export function songFromCatalog(track: WireTrack, context: TrackContext = {}): S
 }
 
 /** A release page row, with the release's own artist and position. */
-export function songFromMembership(membership: WireMembership, release: WireReleaseDetail): Song {
+export function songFromMembership(
+  membership: WireMembership,
+  release: WireReleaseDetail,
+  durationMs?: number | null,
+): Song {
   return {
     ...songFromCatalog(
       {
         id: membership.track.id,
         title: membership.displayTitle || membership.track.title,
         favorite: false,
-        durationMs: membership.track.durationMs,
+        durationMs: durationMs ?? null,
       },
       { release: { id: release.id, title: release.title, year: release.originalYear, artist: release.mainArtist } },
     ),

@@ -47,9 +47,6 @@ function pinnedFallbackRelease(releaseId: string, title: string | null | undefin
     originalYear: 0,
     revision: 1,
     mainArtist: { id: '', name: artist ?? '' },
-    favorite: false,
-    trackCount: -1,
-    totalDurationMs: -1,
   };
 }
 
@@ -92,7 +89,7 @@ function Dashboard({ recentLimit, showCatalogStats = true }: DashboardProps) {
         if (signal.aborted) return;
         setStats(statsResult ? statisticsFrom(statsResult) : null);
         setRecentArtists(artistsPage.items.map(artistFromCatalog));
-        setRecentAlbums(releasesPage.items.map(albumFromCatalog));
+        setRecentAlbums(releasesPage.items.map((release) => albumFromCatalog(release)));
         setPlaylists(playlistsPage.items.map(playlistFromCatalog));
 
         const state = stateResult?.document;

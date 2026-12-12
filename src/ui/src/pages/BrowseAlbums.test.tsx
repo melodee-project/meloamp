@@ -37,13 +37,14 @@ describe('BrowseAlbums', () => {
     });
   });
 
-  test('renders the Release list with track totals and lengths', async () => {
+  test('renders bare Release summaries without inventing totals', async () => {
     renderWithProviders(<BrowseAlbums />);
     expect(await screen.findByText('Album One')).toBeInTheDocument();
-    expect(screen.getByText(/2 tracks/)).toBeInTheDocument();
-    expect(screen.getByText(/6:20/)).toBeInTheDocument();
-    expect(screen.getByText(/3 tracks/)).toBeInTheDocument();
-    expect(screen.getByText(/9:20/)).toBeInTheDocument();
+    expect(screen.getByText('Album Two')).toBeInTheDocument();
+    // Melodee 1.7.0's `Release` summary publishes no Track count or duration;
+    // the card must omit the line rather than claim "0 tracks".
+    expect(screen.queryByText(/2 tracks/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/6:20/)).not.toBeInTheDocument();
     expect(screen.queryByText(/0 track/i)).not.toBeInTheDocument();
   });
 });

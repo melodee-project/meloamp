@@ -129,18 +129,19 @@ describe('ArtistDetailView', () => {
     expect(within(controls).getByRole('button', { name: 'Favorite' })).toBeInTheDocument();
   });
 
-  test('shows each Release track count and total length', async () => {
+  test('does not invent Track totals on bare Release summaries', async () => {
     renderWithProviders(<ArtistDetailView />, { route: '/artists/artist-1' });
-    expect(await screen.findByText(/2 tracks/)).toBeInTheDocument();
-    expect(screen.getByText(/6:20/)).toBeInTheDocument();
-    expect(screen.getByText(/3 tracks/)).toBeInTheDocument();
-    expect(screen.getByText(/9:20/)).toBeInTheDocument();
+    expect(await screen.findByText('Album One')).toBeInTheDocument();
+    // `Release` summaries carry no `trackCount`/`totalDurationMs` in 1.7.0.
+    expect(screen.queryByText(/2 tracks/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/6:20/)).not.toBeInTheDocument();
     expect(screen.queryByText(/0 songs/i)).not.toBeInTheDocument();
   });
 
-  test('shows the active favorite heart only on favorited Releases', async () => {
+  test('does not show a favorite heart for a bare Release summary', async () => {
     renderWithProviders(<ArtistDetailView />, { route: '/artists/artist-1' });
     expect(await screen.findByText('Album One')).toBeInTheDocument();
-    expect(screen.getAllByRole('img', { name: 'Favorite release' })).toHaveLength(1);
+    // Favorite state lives on `ReleaseDetail.listenerState`, not the summary.
+    expect(screen.queryByRole('img', { name: 'Favorite release' })).not.toBeInTheDocument();
   });
 });

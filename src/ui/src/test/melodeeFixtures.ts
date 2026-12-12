@@ -100,12 +100,11 @@ export function mockTrack(overrides: Partial<WireTrack> = {}): WireTrack {
     title: 'Test Song',
     durationMs: 240_000,
     favorite: false,
-    trackNumber: 1,
     ...overrides,
   };
 }
 
-/** A release summary with its published Track totals and favorite state. */
+/** A release summary as the contract's `Release` shape (no totals). */
 export function mockRelease(overrides: Partial<WireRelease> = {}): WireRelease {
   return {
     id: 'release-1',
@@ -115,9 +114,6 @@ export function mockRelease(overrides: Partial<WireRelease> = {}): WireRelease {
     originalYear: 2024,
     revision: 1,
     mainArtist: { id: 'artist-1', name: 'Test Artist' },
-    favorite: false,
-    trackCount: 2,
-    totalDurationMs: 380_000,
     ...overrides,
   };
 }
@@ -204,9 +200,6 @@ export const MOCK_RELEASES: WireRelease[] = [
     title: 'Album Two',
     originalYear: 2023,
     mainArtist: { id: 'artist-2', name: 'Artist Two' },
-    favorite: true,
-    trackCount: 3,
-    totalDurationMs: 560_000,
   }),
 ];
 
@@ -219,23 +212,23 @@ export const MOCK_RELEASE_DETAIL: WireReleaseDetail = {
       discNumber: 1,
       isAddition: false,
       position: 1,
-      track: { id: 'track-1', title: 'Song One', durationMs: 180_000 },
+      track: { id: 'track-1', title: 'Song One' },
     },
     {
       id: 'membership-2',
       discNumber: 1,
       isAddition: false,
       position: 2,
-      track: { id: 'track-2', title: 'Song Two', durationMs: 200_000 },
+      track: { id: 'track-2', title: 'Song Two' },
     },
   ],
   listenerState: { favorite: false, rating: null, disliked: false, pinned: false },
 };
 
 /** Bare track rows for the songs page. */
-export const MOCK_TRACKS = [
-  { id: 'track-1', title: 'Song One', durationMs: 180_000, favorite: false, trackNumber: 1 },
-  { id: 'track-2', title: 'Song Two', durationMs: 200_000, favorite: true, trackNumber: 2 },
+export const MOCK_TRACKS: WireTrack[] = [
+  { id: 'track-1', title: 'Song One', durationMs: 180_000, favorite: false },
+  { id: 'track-2', title: 'Song Two', durationMs: 200_000, favorite: true },
 ];
 
 /** Artist detail with one release, for the artist page. */
