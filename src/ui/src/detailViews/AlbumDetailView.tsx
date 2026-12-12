@@ -1,9 +1,11 @@
 /**
  * Release page, read from `GET /releases/{id}`.
  *
- * The native detail carries the release's memberships and the caller's nested
- * `listenerState`, so the track list and every listener control come from the
- * same response without a second state request.
+ * The native detail carries the release's memberships and the release's own
+ * `listenerState`, but a membership publishes only `{id, title}`: no duration
+ * and no per-Track listener state. Both come from one bounded, session-cached
+ * `GET /tracks/{id}` pass (`trackDetailsFor`), so each row shows the caller's
+ * real favorite/rating and the Release total can use canonical durations.
  */
 
 import React, { useMemo, useState } from 'react';
@@ -32,7 +34,7 @@ import { useApiEffect } from '../hooks/useApiEffect';
 import { getErrorMessage } from '../utils/errors';
 import { melodeeApi } from '../melodee/api';
 import { albumFromCatalog, artistFromCatalog, songFromMembership } from '../melodee/catalogView';
-import { trackDurationsFor } from '../melodee/trackDetails';
+import { trackDetailsFor } from '../melodee/trackDetails';
 import { toQueueSong } from '../components/toQueueSong';
 import { useQueueStore } from '../queueStore';
 import type { Album, Artist, Song } from '../apiModels';
@@ -63,20 +65,24 @@ export default function AlbumDetailView() {
       try {
         const detail = await melodeeApi.release(id, signal);
         if (signal.aborted) return;
-        // Melodee 1.7.0's Release memberships are `{id, title}` and publish no
-        // duration. Resolve them through the bounded, session-cached helper so
-        // a large set opens at most six requests and a revisit is cache-only.
-        const durations = await trackDurationsFor(
+        // Melodee 1.7.0's Release memberships are `{id, title}` and publish
+        // neither a duration nor per-Track listener state. Resolve both through
+        // the bounded, session-cached helper so a large set opens at most six
+        // requests and a revisit is cache-only.
+        const details = await trackDetailsFor(
           detail.tracks.map((membership) => membership.track.id),
           signal,
         );
         if (signal.aborted) return;
+        const durations = new Map(
+          [...details].map(([trackId, trackDetail]) => [trackId, trackDetail?.durationMs ?? null]),
+        );
         setRelease(detail);
         setAlbum(albumFromCatalog(detail, { trackDurations: durations }));
         setArtist(artistFromCatalog(detail.mainArtist));
         setSongs(
           detail.tracks.map((membership) => (
-            songFromMembership(membership, detail, durations.get(membership.track.id))
+            songFromMembership(membership, detail, details.get(membership.track.id) ?? null)
           )),
         );
       } catch (cause) {

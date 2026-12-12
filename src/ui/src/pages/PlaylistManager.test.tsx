@@ -55,6 +55,21 @@ async function selectImport(content: string, name = 'Mix.M3U8') {
   fireEvent.click(screen.getByRole('button', { name: 'Import' }));
 }
 
+test('labels a dynamic playlist as a smart playlist instead of claiming 0 tracks', async () => {
+  setupRelayFetchMock({
+    'GET /playlists': () => relayJson(200, mockPage([
+      mockPlaylist({ id: 'static-1', title: 'Static Mix', entryCount: 4 }),
+      mockPlaylist({ id: 'dynamic-1', title: 'Dynamic Mix', kind: 'dynamic', entryCount: 0 }),
+    ])),
+  });
+
+  render(<PlaylistManager />);
+
+  expect(await screen.findByText('Smart playlist')).toBeInTheDocument();
+  expect(screen.getByText('4 tracks')).toBeInTheDocument();
+  expect(screen.queryByText(/0 tracks/)).not.toBeInTheDocument();
+});
+
 test('imports matched songs and shows a persistent summary of unmatched entries', async () => {
   await selectImport('#EXTM3U\n#MELOAMP-SONG-ID:known\n/stream/known\n#EXTINF:1,Artist - Missing\nmissing.mp3');
 

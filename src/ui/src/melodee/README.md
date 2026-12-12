@@ -106,8 +106,9 @@ and axios.
   dislikes and pins. The Track list endpoints publish bare summaries, so My
   Library resolves each row's primary Artist and Release through
   `GET /tracks/{id}` (`trackDetails.ts`) instead of rendering "Unknown Artist".
-  Advanced Search uses native MQL validation and execution, including
-  continuation cursors.
+  A membership carries no Release year, so each card's year comes from a
+  bounded, session-cached `GET /releases/{id}` read. Advanced Search uses
+  native MQL validation and execution, including continuation cursors.
 - Playlists use native details, entry IDs, revisions, order and import calls.
   Static playlists preserve repeated Tracks. A policy-backed dynamic playlist
   starts a bounded `POST /playlists/{id}/evaluations` session and follows every
@@ -115,7 +116,12 @@ and axios.
   opens from its embedded result and is guided to add a `resultPolicy`. Smart
   Playlists manage `/playlists/definitions`, preview unsaved drafts through
   `/playlists/preview`, activate/retire through `/playlists/{id}/active`, and
-  expose the revision-guarded community-rating consent.
+  expose the revision-guarded community-rating consent. Playlist detail,
+  evaluation and legacy rows publish only bare Track summaries, and Melodee
+  registers cover art on the Release, so every row is resolved through the same
+  bounded, session-cached `trackDetails.ts` read as My Library; otherwise each
+  row and each queued song would address `/artworks/track/{id}` and render the
+  built-in "Not Found" placeholder.
 - Analytics reads timestamp ranges and millisecond totals from `/stats/listening`.
   The dashboard reads `/stats/catalog` for the instance-wide card totals (active
   Artists, Releases and Tracks, the sum of preferred durations, and the count of
@@ -126,11 +132,12 @@ and axios.
   revision, mainArtist}`; Track summaries carry no Release position, and a
   Release detail's Track references are `{id, title}`. Cards therefore hide an
   unknown count/duration (`-1`/empty) instead of showing `0 tracks`, `#0` or
-  `--:--`. A Release detail derives its count from `tracks.length`, reads
-  favorite/rating state from `listenerState`, and resolves every membership's
-  duration through the bounded (max 6), abort-aware, session-cached
-  `trackDetails.ts` helper; a failed detail simply leaves that row's duration
-  unknown.
+  `--:--`. A Release detail derives its count from `tracks.length` and reads
+  the Release's own favorite/rating from its `listenerState`. Each membership is
+  only `{id, title}`, so per-Track duration and favorite/rating come from a
+  bounded (max 6), abort-aware, session-cached `GET /tracks/{id}` pass
+  (`trackDetailsFor`); a failed detail leaves only that row's duration and
+  listener state unknown.
 - Shares use native target kinds, expiry days and revocation. Share tokens are
   shown only at creation, are never persisted, and cannot be reconstructed from
   inventory rows. The copied link is the server's headless public-share API

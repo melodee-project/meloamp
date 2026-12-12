@@ -32,6 +32,7 @@ import { useApiEffect } from '../hooks/useApiEffect';
 import { useQueueStore } from '../queueStore';
 import { toQueueSong } from '../components/toQueueSong';
 import ErrorState from '../components/ErrorState';
+import CoverArt from '../components/CoverArt';
 import { melodeeApi } from '../melodee/api';
 import { MelodeeApiError } from '../melodee/http';
 import { readPlaylistTracks, type PlaylistPlayback } from '../melodee/playlistTracks';
@@ -219,6 +220,8 @@ export default function PlaylistDetailView() {
     ? t(`smartPlaylists.orders.${definition.resultPolicy.order}`, definition.resultPolicy.order)
     : '';
 
+  const songByTrackId = new Map(songs.map((song) => [song.id, song]));
+
   return (
     <Box sx={{ p: 3 }}>
       <Typography variant="h5">{playlist.title}</Typography>
@@ -293,43 +296,68 @@ export default function PlaylistDetailView() {
       <List>
         {isDynamic
           ? songs.map((song) => (
-              <ListItem key={song.id}>
-                <ListItemText primary={song.title} />
+              <ListItem key={song.id} sx={{ gap: 2 }}>
+                <CoverArt
+                  src={song.imageUrl || song.thumbnailUrl}
+                  alt={song.title}
+                  size={48}
+                  kind="track"
+                />
+                <ListItemText
+                  primary={song.title}
+                  secondary={
+                    [song.artist.name, song.album.name].filter(Boolean).join(' · ') || undefined
+                  }
+                />
               </ListItem>
             ))
-          : playlist.entries.map((entry, index) => (
-              <ListItem key={entry.id}>
-                <ListItemText
-                  primary={entry.title}
-                  secondary={!entry.available ? t('native.trackUnavailable') : undefined}
-                />
-                {playlist.owned && (
-                  <>
-                    <Button
-                      aria-label={t('native.moveUp', { title: entry.title })}
-                      disabled={busy || index === 0}
-                      onClick={() => void move(index, -1)}
-                    >
-                      ↑
-                    </Button>
-                    <Button
-                      aria-label={t('native.moveDown', { title: entry.title })}
-                      disabled={busy || index === playlist.entries.length - 1}
-                      onClick={() => void move(index, 1)}
-                    >
-                      ↓
-                    </Button>
-                    <Button
-                      aria-label={t('native.removeEntry', { title: entry.title })}
-                      disabled={busy}
-                      onClick={() => void remove(entry.id)}
-                    >
-                      {t('common.remove')}
-                    </Button>
-                  </>
-                )}
-              </ListItem>
-            ))}
+          : playlist.entries.map((entry, index) => {
+              const song = songByTrackId.get(entry.trackId);
+              return (
+                <ListItem key={entry.id} sx={{ gap: 2 }}>
+                  <CoverArt
+                    src={song?.imageUrl || song?.thumbnailUrl}
+                    alt={entry.title}
+                    size={48}
+                    kind="track"
+                  />
+                  <ListItemText
+                    primary={entry.title}
+                    secondary={
+                      entry.available
+                        ? [song?.artist?.name, song?.album?.name].filter(Boolean).join(' · ')
+                          || undefined
+                        : t('native.trackUnavailable')
+                    }
+                  />
+                  {playlist.owned && (
+                    <>
+                      <Button
+                        aria-label={t('native.moveUp', { title: entry.title })}
+                        disabled={busy || index === 0}
+                        onClick={() => void move(index, -1)}
+                      >
+                        ↑
+                      </Button>
+                      <Button
+                        aria-label={t('native.moveDown', { title: entry.title })}
+                        disabled={busy || index === playlist.entries.length - 1}
+                        onClick={() => void move(index, 1)}
+                      >
+                        ↓
+                      </Button>
+                      <Button
+                        aria-label={t('native.removeEntry', { title: entry.title })}
+                        disabled={busy}
+                        onClick={() => void remove(entry.id)}
+                      >
+                        {t('common.remove')}
+                      </Button>
+                    </>
+                  )}
+                </ListItem>
+              );
+            })}
       </List>
       <Dialog open={edit} onClose={() => !busy && setEdit(false)}>
         <DialogTitle>{t('common.edit')}</DialogTitle>

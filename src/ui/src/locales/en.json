@@ -254,7 +254,8 @@
     "viewArtist": "View artist"
   },
   "playlistCard": {
-    "songCount": "{{count}} tracks"
+    "songCount": "{{count}} tracks",
+    "smartPlaylist": "Smart playlist"
   },
   "playlistManager": {
     "title": "Playlists",

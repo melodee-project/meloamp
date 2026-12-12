@@ -2,8 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
@@ -40,10 +39,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `Track.trackNumber` and `TrackRef.durationMs`. A Release detail now derives
   its count from its memberships and its favorite state from `listenerState`;
   unknown summary totals stay hidden instead of rendering `0 tracks` or `#0`.
-- **Release details resolve durations through one bounded helper.** Missing
-  Track durations use `trackDurationsFor` (max six concurrent, abort-aware,
-  session-cached) instead of an unbounded per-release `Promise.all`; a failed
-  detail leaves only that row's duration unknown.
+- **Release details resolve durations and Track listener state through one
+  bounded helper.** Missing Track durations and per-Track favorite/rating come
+  from `trackDetailsFor` (max six concurrent, abort-aware, session-cached)
+  instead of an unbounded per-release `Promise.all`; a failed detail leaves only
+  that row's duration and listener state unknown.
 - **Tracks sorting follows the 1.7.0 contract.** The control offers Title,
   Artist, Release and Year and sends `title | artist | release | year`; `album`,
   `duration`, `genre` and `track_number` are no longer sent.
@@ -58,6 +58,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   native API instead of the retired flows.
 
 ### Fixed
+- **Release detail track rows show the caller's real favorite and rating.** A
+  Release membership publishes only `{id, title}`; the release's nested
+  `listenerState` describes the Release, not its Tracks, so every row rendered
+  as unliked and unrated even where the caller had liked or rated the Track.
+  Each row now takes its favorite/rating/dislike from the same bounded,
+  session-cached `GET /tracks/{id}` read that already supplied its duration.
+- **My Library song rows show their Release year.** The Track lists and their
+  memberships publish no Release year, so every card rendered `[----]` even
+  though the Release link resolved. The year now comes from a bounded,
+  session-cached `GET /releases/{id}` read in `trackDetails.ts`; a failed read
+  keeps the unknown-year placeholder instead of failing the list.
+- **Smart playlists no longer claim "0 tracks" on the Playlists page.** A
+  dynamic playlist is stored entries-free, and `entryCount` counts stored
+  entries only, so every dynamic card rendered `0 tracks` even though
+  evaluation returns tracks. Cards now carry the contract's playlist kind and
+  show **Smart playlist** for dynamic playlists instead of a track total they
+  cannot know before playback; a static card with no duration no longer renders
+  a dangling `|`.
+- **Playlist songs show their Release cover instead of Melodee's "Not Found"
+  placeholder.** Playlist detail, dynamic-evaluation and legacy-evaluation rows
+  publish only a bare Track summary, so every card and every queued song
+  addressed `/artworks/track/{id}`; Melodee registers cover art on the Release
+  and answered with its built-in placeholder for essentially every Track. Each
+  playlist row now resolves its primary Artist and canonical Release through the
+  existing bounded, session-cached `GET /tracks/{id}` read, so the playlist page,
+  the player's now-playing art and the queue thumbnails use the Release cover,
+  and playlist rows also show Artist · Release context.
 - **`GET /api/v1/tracks` no longer rejects MeloAmp sort changes with
   `400 invalid_sort`.** The page and typed client use only the four values the
   1.7.0 contract accepts, and a contract guard compares both enums.

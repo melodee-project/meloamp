@@ -10,6 +10,7 @@ import { I18nextProvider } from 'react-i18next';
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import en from '../locales/en.json';
+import type { Playlist } from '../apiModels';
 
 // Create a minimal i18n instance for testing
 const testI18n = i18n.createInstance();
@@ -139,8 +140,9 @@ export const createMockSong = (overrides = {}) => ({
   ...overrides,
 });
 
-export const createMockPlaylist = (overrides = {}) => ({
+export const createMockPlaylist = (overrides: Partial<Playlist> = {}): Playlist => ({
   id: 'playlist-1',
+  kind: 'static',
   name: 'Test Playlist',
   description: 'A test playlist',
   thumbnailUrl: 'https://example.com/playlist-thumb.jpg',

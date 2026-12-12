@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import FavoritesPage from './FavoritesPage';
 import { cleanupApiMock, setupApiMock } from '../test/apiMock';
-import { MOCK_ARTIST_DETAIL, MOCK_RELEASE_DETAIL, mockTrack, mockTrackDetail } from '../test/melodeeFixtures';
+import { MOCK_ARTIST_DETAIL, MOCK_RELEASE_DETAIL, MOCK_TRACK_DETAIL, mockTrack, mockTrackDetail } from '../test/melodeeFixtures';
 import { relayJson, setupRelayFetchMock } from '../test/relayFetchMock';
 import { fireEvent, render, screen, waitFor } from '../test/testUtils';
 import { useQueueStore } from '../queueStore';
@@ -30,6 +30,13 @@ describe('FavoritesPage Tracks -> Liked', () => {
     const relay = setupRelayFetchMock({
       'GET /favorites': () => relayJson(200, {
         items: [mockTrack({ title: 'My Liked Track', favorite: true })],
+      }),
+      // The Track detail is authoritative for listener state; keep the mocked
+      // server consistent with the favorites row it just published.
+      'GET /tracks/track-1': () => relayJson(200, {
+        ...MOCK_TRACK_DETAIL,
+        favorite: true,
+        listenerState: { favorite: true, rating: null, disliked: false, pinned: false },
       }),
     });
     render(<FavoritesPage />);
@@ -98,12 +105,21 @@ describe('FavoritesPage Tracks -> Liked', () => {
             ],
           }),
         ),
+      'GET /releases/release-9': () =>
+        relayJson(200, {
+          ...MOCK_RELEASE_DETAIL,
+          id: 'release-9',
+          title: 'Rated Album',
+          originalYear: 1999,
+        }),
     });
     render(<FavoritesPage />, { initialEntries: ['/favorites?type=songs&filter=rated'] });
 
     expect(await screen.findByText('Rated Track')).toBeInTheDocument();
     expect(await screen.findByText('Rated Artist')).toBeInTheDocument();
     expect(await screen.findByText('Rated Album')).toBeInTheDocument();
+    // The membership carries no year; the card resolves it from the Release.
+    expect(await screen.findByText('[1999]')).toBeInTheDocument();
     // The dedicated ratings list preserves the row's rating.
     expect(screen.getByLabelText('Rated 4 out of 5 stars')).toBeInTheDocument();
   });

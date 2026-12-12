@@ -1,5 +1,5 @@
 import { cleanupApiMock, setupApiMock } from '../test/apiMock';
-import { mockPlaylist, mockTrack } from '../test/melodeeFixtures';
+import { mockPlaylist, mockTrack, mockTrackDetail } from '../test/melodeeFixtures';
 import { relayJson, setupRelayFetchMock } from '../test/relayFetchMock';
 import { readPlaylists, readPlaylistTracks } from './playlistTracks';
 import type { WireDynamicPlaylistDefinitionDocument, WirePlaylistEvaluationPage } from './wire';
@@ -93,6 +93,37 @@ test('a policy-backed dynamic playlist starts a bounded evaluation and follows i
   expect(evaluationPost?.method).toBe('POST');
   expect(evaluationPost?.body).toEqual({ revision: 1, mode: 'explicit', pageSize: 100 });
   expect(relay.requests.some((request) => request.path.includes('/playlist-evaluations/eval-1?pageSize=100&cursor=next'))).toBe(true);
+});
+
+test('a dynamic evaluation row addresses the Release cover, not the Track placeholder', async () => {
+  setupRelayFetchMock({
+    'GET /playlists/p1': () => relayJson(200, { ...mockPlaylist({ kind: 'dynamic' }), entries: [] }),
+    'GET /playlists/p1/definition': () => relayJson(200, definition()),
+    'POST /playlists/p1/evaluations': () =>
+      relayJson(201, evaluationPage({ nextCursor: null, hasMoreMatches: false })),
+    'GET /tracks/t1': () => relayJson(200, mockTrackDetail({ id: 't1', title: 'First' })),
+  });
+
+  const result = await readPlaylistTracks('p1');
+
+  expect(result.songs[0].imageUrl).toBe('/relay/api/v1/artworks/release/release-1');
+  expect(result.songs[0].album).toMatchObject({ id: 'release-1', name: 'Test Album' });
+  expect(result.songs[0].artist).toMatchObject({ id: 'artist-1', name: 'Test Artist' });
+});
+
+test('a static playlist row addresses the Release cover, not the Track placeholder', async () => {
+  setupRelayFetchMock({
+    'GET /playlists/p1': () =>
+      relayJson(200, {
+        ...mockPlaylist(),
+        entries: [{ id: 'e1', trackId: 'track-1', title: 'First', available: true }],
+      }),
+  });
+
+  const result = await readPlaylistTracks('p1');
+
+  expect(result.songs[0].imageUrl).toBe('/relay/api/v1/artworks/release/release-1');
+  expect(result.songs[0].album).toMatchObject({ id: 'release-1', name: 'Test Album' });
 });
 
 test('a legacy null-policy playlist opens from its embedded evaluation and reports the missing policy', async () => {

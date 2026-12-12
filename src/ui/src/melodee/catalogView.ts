@@ -31,6 +31,7 @@ import type {
   WireRelease,
   WireReleaseDetail,
   WireTrack,
+  WireTrackDetail,
 } from './wire';
 
 const UNKNOWN_ARTIST: Artist = {
@@ -209,23 +210,32 @@ export function songFromCatalog(track: WireTrack, context: TrackContext = {}): S
   };
 }
 
-/** A release page row, with the release's own artist and position. */
+/**
+ * A release page row, with the release's own artist, position and — when the
+ * caller resolved the Track's detail — the Track's listener state.
+ *
+ * A membership itself publishes no per-Track favorite/rating, so the release
+ * page passes the state from `GET /tracks/{id}`. `disliked` shares the
+ * `userRating === -1` convention the rest of the song cards use.
+ */
 export function songFromMembership(
   membership: WireMembership,
   release: WireReleaseDetail,
-  durationMs?: number | null,
+  trackDetail?: Pick<WireTrackDetail, 'durationMs' | 'favorite' | 'listenerState'> | null,
 ): Song {
+  const state = trackDetail?.listenerState;
   return {
     ...songFromCatalog(
       {
         id: membership.track.id,
         title: membership.displayTitle || membership.track.title,
-        favorite: false,
-        durationMs: durationMs ?? null,
+        favorite: state?.favorite ?? trackDetail?.favorite ?? false,
+        durationMs: trackDetail?.durationMs ?? null,
       },
       { release: { id: release.id, title: release.title, year: release.originalYear, artist: release.mainArtist } },
     ),
     songNumber: membership.position,
+    userRating: state?.disliked ? -1 : state?.rating ?? 0,
   };
 }
 
@@ -233,6 +243,7 @@ export function playlistFromCatalog(playlist: WirePlaylist | WirePlaylistDetail)
   const artwork = artworkUrlFor(playlist.artworkUrl) ?? catalogArtworkUrl('playlist', playlist.id);
   return {
     id: playlist.id,
+    kind: playlist.kind,
     name: playlist.title,
     description: playlist.description ?? '',
     imageUrl: artwork,

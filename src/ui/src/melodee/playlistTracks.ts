@@ -1,11 +1,12 @@
 import { melodeeApi } from './api';
-import { songFromCatalog } from './catalogView';
 import { MelodeeApiError } from './http';
+import { songsFromTracks } from './trackDetails';
 import type {
   WireDynamicPlaylistDefinition,
   WireDynamicPlaylistDefinitionDocument,
   WirePlaylist,
   WirePlaylistDetail,
+  WirePlaylistEntry,
   WirePlaylistEvaluationPage,
   WireTrack,
 } from './wire';
@@ -85,10 +86,17 @@ async function readLegacyTracks(
   return items;
 }
 
-function songsFromEvaluation(evaluation: WirePlaylistEvaluationPage | null): Song[] {
+/**
+ * The bare Track rows a playlist evaluation publishes.
+ *
+ * An evaluation item is `{trackId, title, duration, available}`: it carries no
+ * Artist or Release, so the shared detail read resolves those (and the Release
+ * cover) for the card model.
+ */
+function tracksFromEvaluation(evaluation: WirePlaylistEvaluationPage | null): WireTrack[] {
   return (evaluation?.items ?? [])
     .filter((item) => item.available)
-    .map((item) => songFromCatalog({
+    .map((item) => ({
       id: item.trackId,
       title: item.title,
       favorite: false,
@@ -96,8 +104,11 @@ function songsFromEvaluation(evaluation: WirePlaylistEvaluationPage | null): Son
     }));
 }
 
-function songsFromLegacyTracks(tracks: readonly WireTrack[]): Song[] {
-  return tracks.map((track) => songFromCatalog(track));
+/** The playable Track rows behind a static or concert playlist's entries. */
+function tracksFromEntries(entries: readonly WirePlaylistEntry[]): WireTrack[] {
+  return entries
+    .filter((entry) => entry.available)
+    .map((entry) => ({ id: entry.trackId, title: entry.title, favorite: false }));
 }
 
 /**
@@ -108,20 +119,27 @@ function songsFromLegacyTracks(tracks: readonly WireTrack[]): Song[] {
  * (`POST /playlists/{id}/evaluations`) and follows its pages; a legacy
  * null-policy definition falls back to the embedded evaluation and reports
  * `resultPolicyRequired` instead of failing the page.
+ *
+ * Melodee registers cover art on the Release, while playlist and evaluation
+ * rows publish only a Track summary. Pointing a card at
+ * `/artworks/track/{id}` therefore lands on the built-in "Not Found"
+ * placeholder for essentially every song. Every row is resolved through
+ * `songsFromTracks`, which reads the Track's canonical membership (bounded to
+ * six concurrent, cached for the session) so the card can address the Release
+ * artwork and show Artist/Release metadata.
  */
 export async function readPlaylistTracks(
   id: string,
   signal?: AbortSignal,
 ): Promise<PlaylistPlayback> {
+  const requestSignal = signal ?? new AbortController().signal;
   const detail = await melodeeApi.playlist(id, { limit: 100 }, signal);
   if (detail.kind !== 'dynamic') {
     return {
       detail,
       definition: null,
       evaluation: null,
-      songs: detail.entries
-        .filter((entry) => entry.available)
-        .map((entry) => songFromCatalog({ id: entry.trackId, title: entry.title, favorite: false })),
+      songs: await songsFromTracks(tracksFromEntries(detail.entries), requestSignal),
       resultPolicyRequired: false,
     };
   }
@@ -150,7 +168,7 @@ export async function readPlaylistTracks(
       detail,
       definition,
       evaluation,
-      songs: songsFromEvaluation(evaluation),
+      songs: await songsFromTracks(tracksFromEvaluation(evaluation), requestSignal),
       resultPolicyRequired: false,
     };
   }
@@ -161,7 +179,7 @@ export async function readPlaylistTracks(
       detail,
       definition,
       evaluation: null,
-      songs: songsFromLegacyTracks(legacyTracks),
+      songs: await songsFromTracks(legacyTracks, requestSignal),
       resultPolicyRequired: definitionPolicyRequired || (definition !== null && definition.resultPolicy == null),
     };
   }
@@ -184,7 +202,7 @@ export async function readPlaylistTracks(
       detail,
       definition,
       evaluation,
-      songs: songsFromEvaluation(evaluation),
+      songs: await songsFromTracks(tracksFromEvaluation(evaluation), requestSignal),
       resultPolicyRequired: false,
     };
   } catch (error) {

@@ -42,6 +42,20 @@ describe('PlaylistCard', () => {
     const playlist = createMockPlaylist({ name: 'Test Playlist', songCount: 25 });
     renderWithProviders(<PlaylistCard playlist={playlist} />);
     expect(screen.getByText('Test Playlist')).toBeInTheDocument();
+    expect(screen.getByText('25 tracks | 2:00:00')).toBeInTheDocument();
+  });
+
+  test('omits an empty duration instead of leaving a dangling separator', () => {
+    const playlist = createMockPlaylist({ songCount: 3, durationFormatted: '' });
+    renderWithProviders(<PlaylistCard playlist={playlist} />);
+    expect(screen.getByText('3 tracks')).toBeInTheDocument();
+  });
+
+  test('does not claim a track count for a dynamic playlist', () => {
+    const playlist = createMockPlaylist({ name: 'Smart Mix', kind: 'dynamic', songCount: 0 });
+    renderWithProviders(<PlaylistCard playlist={playlist} />);
+    expect(screen.getByText('Smart playlist')).toBeInTheDocument();
+    expect(screen.queryByText(/0 tracks/)).not.toBeInTheDocument();
   });
 
   test('shows playlist thumbnail', () => {

@@ -17,7 +17,7 @@ import { useApiEffect } from '../hooks/useApiEffect';
 import { melodeeApi } from '../melodee/api';
 import { albumFromRatedRelease, artistFromCatalog, artistFromRatedArtist } from '../melodee/catalogView';
 import { albumsFromReleaseIds, artistsFromArtistIds } from '../melodee/libraryDetails';
-import { songsFromRatedTracks, songsFromTracks } from '../melodee/trackDetails';
+import { songsFromRatedTracks, songsFromTracks, songsWithReleaseYears } from '../melodee/trackDetails';
 import { getErrorMessage } from '../utils/errors';
 import type { WireListeningStats, WireUserStateDocument } from '../melodee/wire';
 
@@ -314,11 +314,12 @@ export default function FavoritesPage() {
           load={async (paging, signal) => {
             if (filter === 'liked') {
               const page = await melodeeApi.favorites(paging, signal);
-              return { items: await songsFromTracks(page.items, signal), nextCursor: page.nextCursor ?? null };
+              const items = await songsWithReleaseYears(await songsFromTracks(page.items, signal), signal);
+              return { items, nextCursor: page.nextCursor ?? null };
             }
             if (filter === 'disliked') {
               const page = await melodeeApi.mqlExecute(DISLIKED_QUERY, paging, signal);
-              const items = await songsFromTracks(page.items, signal);
+              const items = await songsWithReleaseYears(await songsFromTracks(page.items, signal), signal);
               return {
                 items: items.map((song) => ({ ...song, userRating: -1 })),
                 nextCursor: page.nextCursor ?? null,
@@ -331,7 +332,7 @@ export default function FavoritesPage() {
               signal,
             );
             return {
-              items: await songsFromRatedTracks(page.items, signal),
+              items: await songsWithReleaseYears(await songsFromRatedTracks(page.items, signal), signal),
               nextCursor: page.nextCursor ?? null,
             };
           }}

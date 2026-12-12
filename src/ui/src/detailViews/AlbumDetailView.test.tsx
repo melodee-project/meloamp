@@ -42,6 +42,39 @@ describe('AlbumDetailView', () => {
     await screen.findAllByText('Album One');
   });
 
+  test('initializes each Track row from its own listener state', async () => {
+    setupRelayFetchMock({
+      'GET /releases/release-1': () => relayJson(200, MOCK_RELEASE_DETAIL),
+      'GET /tracks/track-1': () =>
+        relayJson(200, {
+          ...MOCK_TRACK_DETAIL,
+          id: 'track-1',
+          title: 'Song One',
+          durationMs: 180_000,
+          listenerState: { favorite: true, rating: 4, disliked: false, pinned: false },
+        }),
+      'GET /tracks/track-2': () =>
+        relayJson(200, {
+          ...MOCK_TRACK_DETAIL,
+          id: 'track-2',
+          title: 'Song Two',
+          durationMs: 200_000,
+          listenerState: { favorite: false, rating: null, disliked: true, pinned: false },
+        }),
+    });
+
+    renderWithProviders(<AlbumDetailView />, { route: '/albums/release-1' });
+
+    const liked = await screen.findByTitle('Song One');
+    expect(within(liked).getByRole('button', { name: 'Unfavorite' })).toBeInTheDocument();
+    expect(within(liked).getByRole('radio', { name: '4 Stars' })).toBeChecked();
+
+    const disliked = screen.getByTitle('Song Two');
+    expect(within(disliked).getByRole('button', { name: 'Favorite' })).toBeInTheDocument();
+    expect(within(disliked).getByRole('button', { name: 'Unhate' })).toBeInTheDocument();
+    expect(within(disliked).queryAllByRole('radio', { checked: true })).toHaveLength(0);
+  });
+
   test('shows album name after loading', async () => {
     renderWithProviders(<AlbumDetailView />, { route: '/albums/release-1' });
     expect((await screen.findAllByText('Album One')).length).toBeGreaterThan(0);

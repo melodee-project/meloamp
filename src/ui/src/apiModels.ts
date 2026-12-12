@@ -80,6 +80,12 @@ export interface Song {
 
 export interface Playlist {
   id: string;
+  /**
+   * A dynamic ("smart") playlist stores no entries; its tracks are the result
+   * of evaluating its MQL query, so `songCount`/`durationMs` cannot describe it
+   * the way they describe a static playlist.
+   */
+  kind: 'static' | 'dynamic' | 'concert';
   thumbnailUrl: string;
   imageUrl: string;
   name: string;

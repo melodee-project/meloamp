@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Link, Route, Routes } from 'react-router-dom';
 
 import { cleanupApiMock, setupApiMock } from '../test/apiMock';
+import { MOCK_TRACK_DETAIL } from '../test/melodeeFixtures';
 import { relayJson, setupRelayFetchMock } from '../test/relayFetchMock';
 import { fireEvent, render, screen, waitFor, within } from '../test/testUtils';
 import { useQueueStore } from '../queueStore';
@@ -94,6 +95,13 @@ describe('Player listener actions', () => {
       },
       'GET /favorites': () => relayJson(200, {
         items: favorite ? [{ id: 'track-1', title: 'Song One', durationMs: 180_000, favorite }] : [],
+      }),
+      // My Library enriches the row from the Track detail; keep the mocked
+      // account state consistent with the favorite the player just set.
+      'GET /tracks/track-1': () => relayJson(200, {
+        ...MOCK_TRACK_DETAIL,
+        favorite,
+        listenerState: { favorite, rating: null, disliked: false, pinned: false },
       }),
     });
     seedQueue();

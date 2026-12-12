@@ -23,9 +23,19 @@ import type { WireRatedTrack, WireTrack, WireTrackDetail } from './wire';
 const CACHE_LIMIT = 500;
 const detailCache = new Map<string, WireTrackDetail>();
 
+/**
+ * Release years resolved separately from the Track detail.
+ *
+ * A Track's membership publishes `{releaseId, releaseTitle}` but no year, and a
+ * SongCard labels every row with one. Only the Release detail publishes
+ * `originalYear`, so the year is a second, cached lookup keyed by Release id.
+ */
+const releaseYearCache = new Map<string, number>();
+
 /** Forget cached details when the credential or server changes. */
 export function clearTrackDetailCache(): void {
   detailCache.clear();
+  releaseYearCache.clear();
 }
 
 function readCached(trackId: string): WireTrackDetail | undefined {
@@ -43,6 +53,23 @@ function writeCached(trackId: string, detail: WireTrackDetail): void {
     if (oldest !== undefined) detailCache.delete(oldest);
   }
   detailCache.set(trackId, detail);
+}
+
+function readReleaseYear(releaseId: string): number | undefined {
+  const year = releaseYearCache.get(releaseId);
+  if (year === undefined) return undefined;
+  // Same LRU order as the Track details.
+  releaseYearCache.delete(releaseId);
+  releaseYearCache.set(releaseId, year);
+  return year;
+}
+
+function writeReleaseYear(releaseId: string, year: number): void {
+  if (releaseYearCache.size >= CACHE_LIMIT) {
+    const oldest = releaseYearCache.keys().next().value;
+    if (oldest !== undefined) releaseYearCache.delete(oldest);
+  }
+  releaseYearCache.set(releaseId, year);
 }
 
 /**
@@ -78,13 +105,18 @@ export function songWithTrackDetail(track: WireTrack, detail: WireTrackDetail): 
             id: membership.releaseId,
             title: membership.releaseTitle,
             artist,
-            // The summary membership does not publish a year; the card shows its
-            // existing unknown-year placeholder rather than inventing one.
+            // The summary membership does not publish a year. A caller that
+            // shows it (My Library) fills it from the Release through
+            // `songsWithReleaseYears`; everyone else keeps the placeholder.
             year: 0,
           }
         : null,
     }),
-    userRating: detail.listenerState?.rating ?? 0,
+    // The Track detail is authoritative for listener state: a list row may
+    // carry a stale `favorite`, and a dislike is represented as `-1` on the
+    // song-card models.
+    userStarred: detail.listenerState?.favorite ?? detail.favorite ?? track.favorite,
+    userRating: detail.listenerState?.disliked ? -1 : detail.listenerState?.rating ?? 0,
     // Position comes from the canonical membership; a bare Track summary has
     // none and must not render a made-up `#0`.
     songNumber: membership?.position ?? 0,
@@ -119,21 +151,80 @@ export async function songsFromRatedTracks(
 }
 
 /**
- * Resolve a set of Track durations through the same bounded, cached detail
- * read that backs `songsFromTracks`.
+ * Fill each card's Release year from `GET /releases/{id}`.
  *
- * Release memberships publish only `{id, title}` in Melodee 1.7.0, so a Release
- * page that wants to show each row's time asks here. At most `concurrency`
- * requests are in flight and a failed or aborted detail leaves that id mapping
- * to `null`; the caller still renders the row, just without a duration.
+ * `songsFromTracks` can resolve a Track's Artist and Release membership, but
+ * that membership publishes no year, so a SongCard would show `[----]` for
+ * every My Library row. The year lives only on the Release detail; reads are
+ * bounded and cached for the session, and a failed Release leaves that card's
+ * existing unknown-year placeholder instead of failing the list.
  */
-export async function trackDurationsFor(
+export async function songsWithReleaseYears(
+  songs: readonly Song[],
+  signal: AbortSignal,
+  concurrency = 6,
+): Promise<Song[]> {
+  const releaseIds = [
+    ...new Set(
+      songs
+        .filter((song) => song.album.id !== '' && song.album.releaseYear <= 0)
+        .map((song) => song.album.id),
+    ),
+  ];
+  const years = new Map<string, number>();
+  let next = 0;
+
+  const worker = async () => {
+    for (;;) {
+      if (signal.aborted) return;
+      const index = next;
+      next += 1;
+      if (index >= releaseIds.length) return;
+      const releaseId = releaseIds[index];
+      const cached = readReleaseYear(releaseId);
+      if (cached !== undefined) {
+        years.set(releaseId, cached);
+        continue;
+      }
+      try {
+        const release = await melodeeApi.release(releaseId, signal);
+        if (signal.aborted) return;
+        writeReleaseYear(releaseId, release.originalYear);
+        years.set(releaseId, release.originalYear);
+      } catch {
+        if (signal.aborted) return;
+        // Leave this card's year unknown; the rest of the page still resolves.
+      }
+    }
+  };
+
+  const workers = Math.min(Math.max(1, concurrency), releaseIds.length);
+  await Promise.all(Array.from({ length: workers }, () => worker()));
+
+  return songs.map((song) => {
+    const year = years.get(song.album.id);
+    if (!year || year <= 0 || song.album.releaseYear > 0) return song;
+    return { ...song, album: { ...song.album, releaseYear: year } };
+  });
+}
+
+/**
+ * Resolve a set of Track details through the same bounded, cached read that
+ * backs `songsFromTracks`.
+ *
+ * A Release detail publishes memberships as `{id, title}` and no per-Track
+ * listener state, so a Release page needs this read for both each row's
+ * duration and the caller's favorite/rating/dislike facts. At most
+ * `concurrency` requests are in flight; a failed detail maps to `null` so the
+ * caller still renders the row, and an abort leaves the remaining ids absent.
+ */
+export async function trackDetailsFor(
   trackIds: readonly string[],
   signal: AbortSignal,
   concurrency = 6,
-): Promise<Map<string, number | null>> {
+): Promise<Map<string, WireTrackDetail | null>> {
   const ids = [...new Set(trackIds)];
-  const durations = new Map<string, number | null>();
+  const details = new Map<string, WireTrackDetail | null>();
   let next = 0;
 
   const worker = async () => {
@@ -145,24 +236,24 @@ export async function trackDurationsFor(
       const trackId = ids[index];
       const cached = readCached(trackId);
       if (cached) {
-        durations.set(trackId, cached.durationMs ?? null);
+        details.set(trackId, cached);
         continue;
       }
       try {
         const detail = await melodeeApi.track(trackId, signal);
         if (signal.aborted) return;
         writeCached(trackId, detail);
-        durations.set(trackId, detail.durationMs ?? null);
+        details.set(trackId, detail);
       } catch {
         if (signal.aborted) return;
-        durations.set(trackId, null);
+        details.set(trackId, null);
       }
     }
   };
 
   const workers = Math.min(Math.max(1, concurrency), ids.length);
   await Promise.all(Array.from({ length: workers }, () => worker()));
-  return durations;
+  return details;
 }
 
 /**

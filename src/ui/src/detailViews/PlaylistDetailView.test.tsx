@@ -6,7 +6,7 @@ import { ThemeProvider, createTheme } from '@mui/material';
 import { afterEach, expect, vi } from 'vitest';
 import PlaylistDetailView from './PlaylistDetailView';
 import { setupApiMock, cleanupApiMock } from '../test/apiMock';
-import { mockDynamicPlaylistDefinitionDocument, mockPlaylist } from '../test/melodeeFixtures';
+import { mockDynamicPlaylistDefinitionDocument, mockPlaylist, mockTrackDetail } from '../test/melodeeFixtures';
 import { relayJson, setupRelayFetchMock } from '../test/relayFetchMock';
 import { testI18n } from '../test/testUtils';
 
@@ -93,6 +93,32 @@ describe('PlaylistDetailView', () => {
     expect(screen.getByRole('button', { name: 'Re-evaluate' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cancel evaluation' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Export snapshot' })).toBeInTheDocument();
+  });
+
+  test('shows the Release cover and context for each dynamic row', async () => {
+    setupRelayFetchMock({
+      'GET /playlists/playlist-1': () => relayJson(200, dynamicDetail()),
+      'GET /playlists/playlist-1/definition': () =>
+        relayJson(200, mockDynamicPlaylistDefinitionDocument()),
+      'POST /playlists/playlist-1/evaluations': () => relayJson(201, evaluation('eval-1', {
+        nextCursor: null,
+        items: [{ occurrenceId: 'occ-art', ordinal: 1, trackId: 't-art', title: 'Dynamic track', available: true }],
+      })),
+      'GET /tracks/t-art': () => relayJson(200, mockTrackDetail({ id: 't-art', title: 'Dynamic track' })),
+    });
+
+    renderWithProviders(<PlaylistDetailView />, { route: '/playlists/playlist-1' });
+
+    const cover = await screen.findByRole('img', { name: 'Dynamic track' });
+    expect(cover).toHaveAttribute('src', '/relay/api/v1/artworks/release/release-1');
+    expect(screen.getByText('Test Artist · Test Album')).toBeInTheDocument();
+  });
+
+  test('shows the Release cover for a static entry', async () => {
+    renderWithProviders(<PlaylistDetailView />, { route: '/playlists/playlist-1' });
+
+    const cover = await screen.findByRole('img', { name: 'Song One' });
+    expect(cover).toHaveAttribute('src', '/relay/api/v1/artworks/release/release-1');
   });
 
   test('re-evaluates with a fresh session and cancels the previous one', async () => {

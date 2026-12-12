@@ -18,6 +18,10 @@ export default function PlaylistCard({ playlist, compact }: { playlist: Playlist
   // Size based on compact prop (matches AlbumCard sizes)
   const imageSize = compact ? 225 : 300;
   const cardWidth = compact ? 245 : 320;
+  // A dynamic playlist has no stored entries: its `songCount` is always zero
+  // and its tracks only exist after evaluation, so the card must not claim a
+  // track total it cannot know.
+  const isDynamic = playlist.kind === 'dynamic';
 
   // Handler for clicking the playlist image
   const handlePlayPlaylist = async (e: React.MouseEvent) => {
@@ -71,7 +75,13 @@ export default function PlaylistCard({ playlist, compact }: { playlist: Playlist
       </Box>
       <CardContent sx={{ width: '100%', textAlign: 'center' }}>
         <Typography variant="h6">{playlist.name}</Typography>
-        <Typography variant="body2">{t('playlistCard.songCount', { count: playlist.songCount })} | {playlist.durationFormatted}</Typography>
+        <Typography variant="body2">
+          {isDynamic
+            ? t('playlistCard.smartPlaylist')
+            : [t('playlistCard.songCount', { count: playlist.songCount }), playlist.durationFormatted]
+              .filter(Boolean)
+              .join(' | ')}
+        </Typography>
       </CardContent>
     </Card>
   );

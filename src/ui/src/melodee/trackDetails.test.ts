@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { melodeeApi } from './api';
-import { mockTrack, mockTrackDetail } from '../test/melodeeFixtures';
-import { songsFromTracks, songFromTrackDetail, trackDurationsFor } from './trackDetails';
+import { MOCK_RELEASE_DETAIL, mockTrack, mockTrackDetail } from '../test/melodeeFixtures';
+import { songFromCatalog } from './catalogView';
+import { songsFromTracks, songsWithReleaseYears, songFromTrackDetail, trackDetailsFor } from './trackDetails';
 
 const membership = (overrides: Record<string, unknown> = {}) => ({
   id: 'membership-1',
@@ -51,6 +52,22 @@ describe('songFromTrackDetail', () => {
       credits: [{ artistId: 'artist-1', artistName: 'Legacy Primary', role: 'primary', position: 1, billingText: null }],
     });
     expect(songFromTrackDetail(detail).artist).toMatchObject({ id: 'artist-1', name: 'Legacy Primary' });
+  });
+
+  it('prefers the nested listener state over the list row and maps a dislike to -1', () => {
+    const liked = songFromTrackDetail(mockTrackDetail({
+      favorite: false,
+      listenerState: { favorite: true, rating: 3, disliked: false, pinned: false },
+    }));
+    expect(liked.userStarred).toBe(true);
+    expect(liked.userRating).toBe(3);
+
+    const disliked = songFromTrackDetail(mockTrackDetail({
+      favorite: true,
+      listenerState: { favorite: false, rating: null, disliked: true, pinned: false },
+    }));
+    expect(disliked.userStarred).toBe(false);
+    expect(disliked.userRating).toBe(-1);
   });
 
   it('leaves the bare row when the detail publishes no credits or memberships', () => {
@@ -107,7 +124,68 @@ describe('songsFromTracks', () => {
   });
 });
 
-describe('trackDurationsFor', () => {
+describe('songsWithReleaseYears', () => {
+  const song = (releaseId: string, title: string) => songFromCatalog(
+    mockTrack({ id: `track-${releaseId}`, title }),
+    { release: { id: releaseId, title: `${title} Album` } },
+  );
+
+  it('fills each card Release year through a bounded, cached Release read', async () => {
+    const spy = vi.spyOn(melodeeApi, 'release').mockImplementation(async (id: string) => ({
+      ...MOCK_RELEASE_DETAIL,
+      id,
+      originalYear: id === 'year-release-a' ? 1999 : 2005,
+    }));
+
+    const songs = await songsWithReleaseYears(
+      [song('year-release-a', 'First'), song('year-release-b', 'Second')],
+      new AbortController().signal,
+      2,
+    );
+
+    expect(songs.map((entry) => entry.album.releaseYear)).toEqual([1999, 2005]);
+    // The resolved Release context (id, title, link) stays on the row.
+    expect(songs.map((entry) => [entry.title, entry.album.id, entry.album.name])).toEqual([
+      ['First', 'year-release-a', 'First Album'],
+      ['Second', 'year-release-b', 'Second Album'],
+    ]);
+
+    await songsWithReleaseYears(
+      [song('year-release-a', 'First'), song('year-release-b', 'Second')],
+      new AbortController().signal,
+      2,
+    );
+    expect(spy).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves the year unknown when the Release read fails', async () => {
+    vi.spyOn(melodeeApi, 'release').mockRejectedValue(new Error('release unavailable'));
+
+    const [result] = await songsWithReleaseYears(
+      [song('year-release-broken', 'Broken')],
+      new AbortController().signal,
+    );
+
+    expect(result.album.releaseYear).toBe(0);
+    expect(result.album.name).toBe('Broken Album');
+  });
+
+  it('issues no requests once the signal is aborted', async () => {
+    const spy = vi.spyOn(melodeeApi, 'release');
+    const controller = new AbortController();
+    controller.abort();
+
+    const songs = await songsWithReleaseYears(
+      [song('year-release-aborted', 'Aborted')],
+      controller.signal,
+    );
+
+    expect(spy).not.toHaveBeenCalled();
+    expect(songs[0].album.releaseYear).toBe(0);
+  });
+});
+
+describe('trackDetailsFor', () => {
   it('bounds concurrent detail reads to six and reuses the session cache', async () => {
     let inFlight = 0;
     let peak = 0;
@@ -121,27 +199,27 @@ describe('trackDurationsFor', () => {
     const ids = Array.from({ length: 20 }, (_, index) => `duration-track-${index}`);
     const signal = new AbortController().signal;
 
-    const durations = await trackDurationsFor(ids, signal);
+    const details = await trackDetailsFor(ids, signal);
     expect(peak).toBeLessThanOrEqual(6);
-    expect(durations.size).toBe(20);
-    expect([...durations.values()].every((value) => value === 90_000)).toBe(true);
+    expect(details.size).toBe(20);
+    expect([...details.values()].every((detail) => detail?.durationMs === 90_000)).toBe(true);
 
-    await trackDurationsFor(ids, signal);
+    await trackDetailsFor(ids, signal);
     expect(spy).toHaveBeenCalledTimes(20);
   });
 
   it('leaves a failed detail unknown instead of failing the release', async () => {
     vi.spyOn(melodeeApi, 'track').mockRejectedValue(new Error('track detail unavailable'));
-    const durations = await trackDurationsFor(['duration-broken'], new AbortController().signal);
-    expect(durations.get('duration-broken')).toBeNull();
+    const details = await trackDetailsFor(['duration-broken'], new AbortController().signal);
+    expect(details.get('duration-broken')).toBeNull();
   });
 
   it('issues no requests once the signal is aborted', async () => {
     const spy = vi.spyOn(melodeeApi, 'track');
     const controller = new AbortController();
     controller.abort();
-    const durations = await trackDurationsFor(['duration-aborted'], controller.signal);
+    const details = await trackDetailsFor(['duration-aborted'], controller.signal);
     expect(spy).not.toHaveBeenCalled();
-    expect(durations.size).toBe(0);
+    expect(details.size).toBe(0);
   });
 });
