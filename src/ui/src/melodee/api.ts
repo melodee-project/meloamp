@@ -21,6 +21,14 @@ import type {
   WireCatalogStats,
   WireChartDetail,
   WireChartPage,
+  WireCommunitySharing,
+  WireCommunitySharingUpdate,
+  WireDynamicPlaylistActive,
+  WireDynamicPlaylistCreate,
+  WireDynamicPlaylistCreated,
+  WireDynamicPlaylistDefinitionDocument,
+  WireDynamicPlaylistPage,
+  WireDynamicPlaylistRevision,
   WireFavorite,
   WireGenreRegistry,
   WireHistoryPage,
@@ -41,12 +49,16 @@ import type {
   WirePlaylistDetail,
   WirePlaylistEntryCreate,
   WirePlaylistEntryMove,
+  WirePlaylistEvaluationCreate,
+  WirePlaylistEvaluationPage,
   WirePlaylistExport,
   WirePlaylistImport,
   WirePlaylistImportResult,
   WirePlaylistPage,
+  WirePlaylistPreviewRequest,
   WirePlaylistReorder,
   WirePlaylistRevision,
+  WirePlaylistSnapshot,
   WirePlaylistUpdate,
   WirePrincipal,
   WireRatingUpdate,
@@ -316,6 +328,79 @@ export const melodeeApi = {
     melodeeGet<WirePlaylistExport>(R.playlistExport(playlistId), signal),
   importPlaylist: (input: WirePlaylistImport) =>
     melodeePost<WirePlaylistImportResult>(R.playlistImport(), input),
+
+  // ---- dynamic playlist definitions, previews and evaluations ----
+
+  /**
+   * Personal dynamic definitions visible to the caller.
+   *
+   * `state`/`visibility`/`listSort` are server-side filters; passing an
+   * evaluation `order` would instead ask the server to evaluate them, which is
+   * not what a management list wants.
+   */
+  playlistDefinitions: (
+    params: {
+      view?: 'mine' | 'shared';
+      q?: string;
+      state?: 'active' | 'inactive' | 'all';
+      visibility?: 'private' | 'public';
+      listSort?: 'title_asc' | 'updated_desc';
+      limit?: number;
+      cursor?: string | null;
+    } = {},
+    signal?: AbortSignal,
+  ) => melodeeGet<WireDynamicPlaylistPage>(R.playlistDefinitions() + qs(params), signal),
+
+  playlistDefinition: (playlistId: string, signal?: AbortSignal) =>
+    melodeeGet<WireDynamicPlaylistDefinitionDocument>(R.playlistDefinition(playlistId), signal),
+
+  /** `POST /playlists/definitions` requires an `Idempotency-Key` header. */
+  createDynamicPlaylist: (input: WireDynamicPlaylistCreate, idempotencyKey: string) =>
+    melodeePost<WireDynamicPlaylistCreated>(
+      R.playlistDefinitions(),
+      input,
+      undefined,
+      { 'Idempotency-Key': idempotencyKey },
+    ),
+
+  setDynamicPlaylistActive: (playlistId: string, input: WireDynamicPlaylistActive) =>
+    melodeePut<WireDynamicPlaylistRevision>(R.playlistActive(playlistId), input),
+
+  /** Evaluate an unsaved draft; the response is a bounded evaluation page. */
+  previewDynamicPlaylist: (input: WirePlaylistPreviewRequest, signal?: AbortSignal) =>
+    melodeePost<WirePlaylistEvaluationPage>(R.playlistPreview(), input, signal),
+
+  createPlaylistEvaluation: (
+    playlistId: string,
+    input: WirePlaylistEvaluationCreate,
+    idempotencyKey?: string,
+    signal?: AbortSignal,
+  ) =>
+    melodeePost<WirePlaylistEvaluationPage>(
+      R.playlistEvaluations(playlistId),
+      input,
+      signal,
+      idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
+    ),
+
+  playlistEvaluation: (
+    evaluationId: string,
+    params: { pageSize?: number; cursor?: string | null } = {},
+    signal?: AbortSignal,
+  ) => melodeeGet<WirePlaylistEvaluationPage>(R.playlistEvaluation(evaluationId) + qs(params), signal),
+
+  cancelPlaylistEvaluation: (evaluationId: string) =>
+    melodeeDelete<void>(R.playlistEvaluation(evaluationId)),
+
+  playlistEvaluationSnapshot: (evaluationId: string, signal?: AbortSignal) =>
+    melodeeGet<WirePlaylistSnapshot>(R.playlistEvaluationSnapshot(evaluationId), signal),
+
+  /** Current-account consent for community rating aggregates. */
+  communitySharing: (signal?: AbortSignal) =>
+    melodeeGet<WireCommunitySharing>(R.communitySharing(), signal),
+
+  setCommunitySharing: (input: WireCommunitySharingUpdate) =>
+    melodeePut<WireCommunitySharing>(R.communitySharing(), input),
 
   // ---- MQL (dynamic playlists) ----
 

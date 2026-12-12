@@ -1,5 +1,15 @@
+/**
+ * Playlist detail: static entries, or a bounded dynamic evaluation.
+ *
+ * A dynamic playlist with a `resultPolicy` is evaluated through the native
+ * evaluation session (`POST /playlists/{id}/evaluations` followed by its paged
+ * reads), so the page can re-evaluate with a fresh order/seed, cancel the
+ * session, and export the frozen snapshot. A legacy null-policy playlist opens
+ * with its embedded result and a pointer to add a policy.
+ */
+
 import React, { useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   Alert,
   Box,
@@ -23,24 +33,41 @@ import { useQueueStore } from '../queueStore';
 import { toQueueSong } from '../components/toQueueSong';
 import ErrorState from '../components/ErrorState';
 import { melodeeApi } from '../melodee/api';
-import { readPlaylistTracks } from '../melodee/playlistTracks';
-import type { WirePlaylistDetail } from '../melodee/wire';
+import { MelodeeApiError } from '../melodee/http';
+import { readPlaylistTracks, type PlaylistPlayback } from '../melodee/playlistTracks';
 import type { Song } from '../apiModels';
 import { getErrorMessage } from '../utils/errors';
 import { serializeM3u } from '../utils/m3u';
 
 type Mutation = { (signal: AbortSignal): Promise<void> };
 
+function downloadText(name: string, text: string, type: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = name;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
+/** Keep duplicate entries distinct: every row is keyed by its entry id. */
+function songsForEntries(playback: PlaylistPlayback, entries: PlaylistPlayback['detail']['entries']): Song[] {
+  return entries
+    .filter((entry) => entry.available)
+    .map((entry) => playback.songs.find((song) => song.id === entry.trackId))
+    .filter((song): song is Song => Boolean(song));
+}
+
 export default function PlaylistDetailView() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const { t } = useTranslation();
   const playNow = useQueueStore((state) => state.playNow);
-  const [playlist, setPlaylist] = useState<WirePlaylistDetail | null>(null);
-  const [songs, setSongs] = useState<Song[]>([]);
+  const [playback, setPlayback] = useState<PlaylistPlayback | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [edit, setEdit] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -48,34 +75,43 @@ export default function PlaylistDetailView() {
   const [description, setDescription] = useState('');
   const [isPublic, setIsPublic] = useState(false);
   const viewSignal = useRef<AbortSignal | null>(null);
+
+  const playlist = playback?.detail ?? null;
+  const songs = playback?.songs ?? [];
+  const evaluation = playback?.evaluation ?? null;
+  const definition = playback?.definition ?? null;
+  const isDynamic = playlist?.kind === 'dynamic';
+
   useApiEffect(
     async (signal) => {
       viewSignal.current = signal;
       setLoading(true);
       setBusy(false);
       setError(null);
-      setPlaylist(null);
-      setSongs([]);
+      setNotice(null);
+      setPlayback(null);
       setEdit(false);
       setConfirmDelete(false);
       try {
         const result = await readPlaylistTracks(id, signal);
         if (signal.aborted) return;
-        setPlaylist(result.detail);
-        setSongs(result.songs);
+        setPlayback(result);
       } catch (cause) {
-        if (!signal.aborted) setError(getErrorMessage(cause, t('playlistDetail.loadError')));
+        if (signal.aborted) return;
+        setError(getErrorMessage(cause, t('playlistDetail.loadError')));
       } finally {
         if (!signal.aborted) setLoading(false);
       }
     },
     [id, attempt, t],
   );
+
   const change = async (action: Mutation) => {
     const signal = viewSignal.current;
     if (busy || !signal || signal.aborted) return;
     setBusy(true);
     setError(null);
+    setNotice(null);
     try {
       await action(signal);
     } catch (cause) {
@@ -86,8 +122,7 @@ export default function PlaylistDetailView() {
       try {
         const result = await readPlaylistTracks(id, signal);
         if (signal.aborted) return;
-        setPlaylist(result.detail);
-        setSongs(result.songs);
+        setPlayback(result);
       } catch {
         /* keep the error visible */
       }
@@ -95,62 +130,143 @@ export default function PlaylistDetailView() {
       if (!signal.aborted) setBusy(false);
     }
   };
+
   const remove = (entryId: string) =>
     change(async (signal) => {
-      if (!playlist) return;
-      const result = await melodeeApi.removePlaylistEntry(id, entryId, playlist.revision);
+      if (!playback) return;
+      const result = await melodeeApi.removePlaylistEntry(id, entryId, playback.detail.revision);
       if (signal.aborted) return;
-      const entries = playlist.entries.filter((entry) => entry.id !== entryId);
-      setPlaylist({ ...playlist, revision: result.revision, entries, entryCount: entries.length });
-      setSongs(
-        entries
-          .filter((entry) => entry.available)
-          .map((entry) => songs.find((song) => song.id === entry.trackId)!),
-      );
+      const entries = playback.detail.entries.filter((entry) => entry.id !== entryId);
+      setPlayback({
+        ...playback,
+        detail: { ...playback.detail, revision: result.revision, entries, entryCount: entries.length },
+        songs: songsForEntries(playback, entries),
+      });
     });
+
   const move = (index: number, delta: number) =>
     change(async (signal) => {
-      if (!playlist) return;
-      const entries = [...playlist.entries];
+      if (!playback) return;
+      const entries = [...playback.detail.entries];
       [entries[index], entries[index + delta]] = [entries[index + delta], entries[index]];
       const result = await melodeeApi.reorderPlaylist(
         id,
-        playlist.revision,
+        playback.detail.revision,
         entries.map((entry) => entry.id),
       );
       if (signal.aborted) return;
-      setPlaylist({ ...playlist, entries, revision: result.revision });
-      setSongs(
-        entries
-          .filter((entry) => entry.available)
-          .map((entry) => songs.find((song) => song.id === entry.trackId)!),
-      );
+      setPlayback({
+        ...playback,
+        detail: { ...playback.detail, entries, revision: result.revision },
+        songs: songsForEntries(playback, entries),
+      });
     });
+
+  const reevaluate = () =>
+    change(async (signal) => {
+      if (evaluation) {
+        await melodeeApi.cancelPlaylistEvaluation(evaluation.evaluationId).catch(() => undefined);
+      }
+      const result = await readPlaylistTracks(id, signal);
+      if (signal.aborted) return;
+      setPlayback(result);
+    });
+
+  const cancelEvaluation = () =>
+    change(async () => {
+      if (!evaluation || !playback) return;
+      await melodeeApi.cancelPlaylistEvaluation(evaluation.evaluationId);
+      setPlayback({ ...playback, evaluation: null, songs: [] });
+      setNotice(t('playlistDetail.evaluationCancelled'));
+    });
+
+  const exportSnapshot = async () => {
+    if (!evaluation || !playlist) return;
+    setError(null);
+    try {
+      const snapshot = await melodeeApi.playlistEvaluationSnapshot(evaluation.evaluationId);
+      downloadText(
+        `${playlist.title.replace(/[^a-z0-9]/gi, '_')}.snapshot.json`,
+        JSON.stringify(snapshot, null, 2),
+        'application/json',
+      );
+    } catch (cause) {
+      setError(
+        cause instanceof MelodeeApiError
+          ? cause.message
+          : getErrorMessage(cause, t('playlistDetail.snapshotError')),
+      );
+    }
+  };
+
   const exportM3u = () => {
     if (!playlist) return;
-    const url = URL.createObjectURL(
-      new Blob([serializeM3u(playlist.title, songs)], { type: 'audio/x-mpegurl' }),
+    downloadText(
+      `${playlist.title.replace(/[^a-z0-9]/gi, '_')}.m3u`,
+      serializeM3u(playlist.title, songs),
+      'audio/x-mpegurl',
     );
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = `${playlist.title.replace(/[^a-z0-9]/gi, '_')}.m3u`;
-    anchor.click();
-    URL.revokeObjectURL(url);
   };
+
+  const reload = () => setAttempt(attempt + 1);
+
   if (loading) return <CircularProgress />;
-  if (!playlist)
-    return (
-      <ErrorState message={error ?? t('playlistDetail.loadError')} onRetry={() => setAttempt(attempt + 1)} />
-    );
+  if (!playlist || !playback) {
+    return <ErrorState message={error ?? t('playlistDetail.loadError')} onRetry={reload} />;
+  }
+
+  const orderLabel = definition?.resultPolicy
+    ? t(`smartPlaylists.orders.${definition.resultPolicy.order}`, definition.resultPolicy.order)
+    : '';
+
   return (
     <Box sx={{ p: 3 }}>
       <Typography variant="h5">{playlist.title}</Typography>
       <Typography>{playlist.description}</Typography>
-      {error && <Alert severity="error">{error}</Alert>}
-      <Box sx={{ display: 'flex', gap: 1, my: 2 }}>
+      {error && <Alert severity="error" sx={{ my: 1 }}>{error}</Alert>}
+      {notice && <Alert severity="info" sx={{ my: 1 }}>{notice}</Alert>}
+      {playback.resultPolicyRequired && (
+        <Alert
+          severity="warning"
+          sx={{ my: 1 }}
+          action={(
+            <Button component={Link} to="/smart-playlists" color="inherit" size="small">
+              {t('playlistDetail.managePolicies')}
+            </Button>
+          )}
+        >
+          {t('playlistDetail.policyRequired')}
+        </Alert>
+      )}
+      {isDynamic && evaluation && definition?.resultPolicy && (
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+          {t('playlistDetail.evaluationSummary', {
+            count: evaluation.resultCount,
+            order: orderLabel,
+            maxTracks: definition.resultPolicy.maxTracks,
+          })}
+          {evaluation.hasMoreMatches ? ` · ${t('smartPlaylists.previewMore')}` : ''}
+        </Typography>
+      )}
+      <Box sx={{ display: 'flex', gap: 1, my: 2, flexWrap: 'wrap' }}>
         <Button onClick={() => playNow(songs.map(toQueueSong))} disabled={songs.length === 0}>
           {t('playlistDetail.playAll')}
         </Button>
+        {isDynamic && (
+          <Button disabled={busy} onClick={() => void reevaluate()}>
+            {t('playlistDetail.reevaluate')}
+          </Button>
+        )}
+        {isDynamic && evaluation && (
+          <>
+            <Button disabled={busy} onClick={() => void cancelEvaluation()}>
+              {t('playlistDetail.cancelEvaluation')}
+            </Button>
+            <Button disabled={busy} onClick={() => void exportSnapshot()}>
+              {t('playlistDetail.exportSnapshot')}
+            </Button>
+          </>
+        )}
         <Button onClick={exportM3u} disabled={songs.length === 0}>
           {t('playlist.exportM3U')}
         </Button>
@@ -173,9 +289,9 @@ export default function PlaylistDetailView() {
           </>
         )}
       </Box>
-      <Typography variant="h6">{t('nav.songs')}</Typography>
+      <Typography variant="h6">{isDynamic ? t('playlistDetail.tracks') : t('nav.songs')}</Typography>
       <List>
-        {playlist.kind === 'dynamic'
+        {isDynamic
           ? songs.map((song) => (
               <ListItem key={song.id}>
                 <ListItemText primary={song.title} />
@@ -192,21 +308,21 @@ export default function PlaylistDetailView() {
                     <Button
                       aria-label={t('native.moveUp', { title: entry.title })}
                       disabled={busy || index === 0}
-                      onClick={() => move(index, -1)}
+                      onClick={() => void move(index, -1)}
                     >
                       ↑
                     </Button>
                     <Button
                       aria-label={t('native.moveDown', { title: entry.title })}
                       disabled={busy || index === playlist.entries.length - 1}
-                      onClick={() => move(index, 1)}
+                      onClick={() => void move(index, 1)}
                     >
                       ↓
                     </Button>
                     <Button
                       aria-label={t('native.removeEntry', { title: entry.title })}
                       disabled={busy}
-                      onClick={() => remove(entry.id)}
+                      onClick={() => void remove(entry.id)}
                     >
                       {t('common.remove')}
                     </Button>

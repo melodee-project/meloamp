@@ -14,6 +14,8 @@ import type {
   WireAuthCapabilities,
   WireCapabilities,
   WireCatalogStats,
+  WireDynamicPlaylistDefinition,
+  WireDynamicPlaylistDefinitionDocument,
   WireListeningStats,
   WireRelease,
   WireReleaseDetail,
@@ -38,6 +40,21 @@ export const MOCK_CAPABILITIES: WireCapabilities = {
   playPolicyRevision: 2,
   playMinimumPlayedMs: 30_000,
   playMinimumFractionBasisPoints: 5_000,
+  dynamicPlaylists: {
+    definitionSchemaVersion: 'melodee-dynamic-playlist/1',
+    snapshotSchemaVersion: 'melodee-playlist-snapshot/1',
+    supportedOrders: [
+      'title_asc',
+      'title_desc',
+      'random',
+      'play_count_desc',
+      'last_played_desc',
+      'rating_desc',
+    ],
+    maxTracks: 200,
+    maxPageSize: 100,
+    evaluationTtlSeconds: 3600,
+  },
 };
 
 /** The public discovery document every probe reads before a credential exists. */
@@ -167,6 +184,58 @@ export function mockPlaylist(overrides: Partial<WirePlaylist> = {}): WirePlaylis
     updatedAtMillis: 1_700_000_000_000,
     owned: true,
     artworkUrl: null,
+    ...overrides,
+  };
+}
+
+/** A personal dynamic definition with an explicit, bounded result policy. */
+export function mockDynamicPlaylistDefinition(
+  overrides: Partial<WireDynamicPlaylistDefinition> = {},
+): WireDynamicPlaylistDefinition {
+  return {
+    id: 'definition-1',
+    ownerId: 'account-1',
+    managementScope: 'personal',
+    title: 'Test Smart Playlist',
+    kind: 'dynamic',
+    visibility: 'private',
+    isActive: true,
+    mqlVersion: 'mql/1',
+    mqlQuery: 'preference.favorite',
+    resultPolicy: { order: 'title_asc', maxTracks: 50 },
+    revision: 1,
+    updatedAtMillis: 1_700_000_000_000,
+    description: null,
+    artworkUrl: null,
+    permissions: {
+      canActivate: true,
+      canCopy: true,
+      canDelete: true,
+      canEdit: true,
+      canEvaluate: true,
+      canExportDefinition: true,
+      canExportSnapshot: true,
+      canManageArtwork: true,
+      canPreviewDraft: true,
+    },
+    ...overrides,
+  };
+}
+
+/** The portable definition document `GET /playlists/{id}/definition` returns. */
+export function mockDynamicPlaylistDefinitionDocument(
+  overrides: Partial<WireDynamicPlaylistDefinitionDocument> = {},
+): WireDynamicPlaylistDefinitionDocument {
+  return {
+    schema: 'melodee-dynamic-playlist/1',
+    source: { namespace: 'melodee', instance: 'test', id: 'definition-1' },
+    title: 'Test Smart Playlist',
+    kind: 'dynamic',
+    visibility: 'private',
+    isActive: true,
+    mqlVersion: 'mql/1',
+    mqlQuery: 'preference.favorite',
+    resultPolicy: { order: 'title_asc', maxTracks: 50 },
     ...overrides,
   };
 }

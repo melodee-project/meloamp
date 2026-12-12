@@ -62,7 +62,7 @@ function pathOf(input: RequestInfo | URL): string {
 
 /** Answer relay traffic; returns the number of requests served for assertions. */
 export function setupRelayFetchMock(overrides: Record<string, (init?: RequestInit, path?: string) => Response | Promise<Response>> = {}) {
-  const requests: { path: string; method: string; body: unknown }[] = [];
+  const requests: { path: string; method: string; body: unknown; headers: Record<string, string> }[] = [];
 
   const handler = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = pathOf(input).replace(/^https?:\/\/[^/]+/, '');
@@ -75,7 +75,15 @@ export function setupRelayFetchMock(overrides: Record<string, (init?: RequestIni
         parsedBody = init.body;
       }
     }
-    requests.push({ path, method, body: parsedBody });
+    const headers: Record<string, string> = {};
+    if (init?.headers instanceof Headers) {
+      init.headers.forEach((value, name) => { headers[name] = value; });
+    } else if (Array.isArray(init?.headers)) {
+      for (const [name, value] of init.headers) headers[name] = value;
+    } else if (init?.headers) {
+      Object.assign(headers, init.headers as Record<string, string>);
+    }
+    requests.push({ path, method, body: parsedBody, headers });
 
     // Overrides are keyed by method plus contract pathname: the `/relay` prefix the
     // renderer adds and the `/api/v1` version segment are stripped, as is the query
@@ -101,6 +109,15 @@ export function setupRelayFetchMock(overrides: Record<string, (init?: RequestIni
     if (method === 'GET' && pathname === '/tracks') return jsonResponse(200, mockPage(MOCK_TRACKS));
     if (method === 'GET' && pathname === '/tracks/random') return jsonResponse(200, mockPage(MOCK_TRACKS));
     if (method === 'GET' && pathname === '/playlists') return jsonResponse(200, { items: [], nextCursor: null });
+    if (method === 'GET' && pathname === '/playlists/definitions') {
+      return jsonResponse(200, { items: [], nextCursor: null });
+    }
+    if (method === 'POST' && pathname === '/playlists/definitions') {
+      return jsonResponse(201, { playlistId: 'playlist-1', revision: 1, replayed: false });
+    }
+    if (method === 'GET' && pathname === '/listener/community-sharing') {
+      return jsonResponse(200, { shareRatingsWithCommunity: false, revision: 0, updatedAtMillis: 1 });
+    }
     if (method === 'GET' && pathname === '/playlists/playlist-1') return jsonResponse(200, { ...mockPlaylist({ title: 'My Favorites', entryCount: 1 }), entries: [{ id: 'entry-1', trackId: 'track-1', title: 'Song One', available: true, position: 1 }] });
     if (method === 'GET' && pathname === '/history') return jsonResponse(200, { items: [], nextCursor: null });
     if (method === 'GET' && pathname === '/charts') return jsonResponse(200, { items: [], nextCursor: null });

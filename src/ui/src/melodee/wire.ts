@@ -797,6 +797,214 @@ export interface WireDynamicPlaylistResultPolicy {
   order: "title_asc" | "title_desc" | "random" | "play_count_desc" | "last_played_desc" | "rating_desc";
 }
 
+/** @schema DynamicPlaylistPermissions */
+export interface WireDynamicPlaylistPermissions {
+  canActivate: boolean;
+  canCopy: boolean;
+  canDelete: boolean;
+  canEdit: boolean;
+  canEvaluate: boolean;
+  canExportDefinition: boolean;
+  canExportSnapshot: boolean;
+  canManageArtwork: boolean;
+  canPreviewDraft: boolean;
+}
+
+/** @schema DynamicPlaylistDefinition */
+export interface WireDynamicPlaylistDefinition {
+  id: string;
+  ownerId: string;
+  managementScope: "personal" | "catalog";
+  title: string;
+  kind: "dynamic";
+  visibility: "private" | "public";
+  isActive: boolean;
+  mqlVersion: "mql/1";
+  mqlQuery: string | null;
+  resultPolicy: WireDynamicPlaylistResultPolicy | null;
+  revision: number;
+  updatedAtMillis: number;
+  description?: string | null;
+  artworkUrl?: string | null;
+  permissions: WireDynamicPlaylistPermissions;
+}
+
+/** @schema DynamicPlaylistPage */
+export interface WireDynamicPlaylistPage {
+  items: WireDynamicPlaylistDefinition[];
+  nextCursor?: string | null;
+}
+
+/** @schema DynamicPlaylistDefinitionSource */
+export interface WireDynamicPlaylistDefinitionSource {
+  namespace: string;
+  instance: string;
+  id: string;
+}
+
+/**
+ * `GET /playlists/{id}/definition` — the portable, readable definition body.
+ *
+ * It is a document, not the management row: it carries no id, revision or
+ * permissions, and it is only produced for a definition that has a result
+ * policy (a legacy null-policy definition answers 409).
+ */
+/** @schema DynamicPlaylistDefinitionDocument */
+export interface WireDynamicPlaylistDefinitionDocument {
+  schema: "melodee-dynamic-playlist/1";
+  source: WireDynamicPlaylistDefinitionSource;
+  title: string;
+  kind: "dynamic";
+  visibility: "private" | "public";
+  isActive: boolean;
+  mqlVersion: "mql/1";
+  mqlQuery: string;
+  resultPolicy: WireDynamicPlaylistResultPolicy;
+  description?: string | null;
+}
+
+/** @schema DynamicPlaylistCreate */
+export interface WireDynamicPlaylistCreate {
+  title: string;
+  mqlQuery: string;
+  resultPolicy: WireDynamicPlaylistResultPolicy;
+  description?: string | null;
+  visibility?: "private" | "public";
+  isActive?: boolean;
+  mqlVersion?: "mql/1";
+}
+
+/** @schema DynamicPlaylistUpdate */
+export interface WireDynamicPlaylistUpdate {
+  revision: number;
+  title: string;
+  mqlQuery: string;
+  resultPolicy: WireDynamicPlaylistResultPolicy;
+  description?: string | null;
+  visibility?: "private" | "public";
+  isActive?: boolean;
+  mqlVersion?: "mql/1";
+}
+
+/** @schema DynamicPlaylistActive */
+export interface WireDynamicPlaylistActive {
+  revision: number;
+  isActive: boolean;
+}
+
+/** @schema DynamicPlaylistRevision */
+export interface WireDynamicPlaylistRevision {
+  revision: number;
+}
+
+/** @schema DynamicPlaylistCreated */
+export interface WireDynamicPlaylistCreated {
+  playlistId: string;
+  revision: number;
+  replayed: boolean;
+}
+
+/** @schema PlaylistPreviewRequest */
+export interface WirePlaylistPreviewRequest {
+  title: string;
+  mqlQuery: string;
+  resultPolicy: WireDynamicPlaylistResultPolicy;
+  description?: string | null;
+  visibility?: "private" | "public";
+  isActive?: boolean;
+  mqlVersion?: "mql/1";
+  mode?: "explicit" | "automatic";
+  pageSize?: number;
+}
+
+/** @schema PlaylistEvaluationCreate */
+export interface WirePlaylistEvaluationCreate {
+  revision: number;
+  mode?: "explicit" | "automatic";
+  pageSize?: number;
+}
+
+/** @schema PlaylistEvaluationItem */
+export interface WirePlaylistEvaluationItem {
+  occurrenceId: string;
+  ordinal: number;
+  trackId: string;
+  title: string;
+  available: boolean;
+  durationMillis?: number | null;
+}
+
+/** @schema PlaylistEvaluationPage */
+export interface WirePlaylistEvaluationPage {
+  evaluationId: string;
+  evaluatedAtMillis: number;
+  expiresAtMillis: number;
+  mode: "explicit" | "automatic";
+  appliedPolicy: WireDynamicPlaylistResultPolicy;
+  resultCount: number;
+  hasMoreMatches: boolean;
+  knownDurationMillis: number;
+  unknownDurationCount: number;
+  items: WirePlaylistEvaluationItem[];
+  draftDigest?: string | null;
+  nextCursor?: string | null;
+  revision?: number | null;
+  sourcePlaylistId?: string | null;
+}
+
+/** @schema PlaylistSnapshotTrack */
+export interface WirePlaylistSnapshotTrack {
+  namespace: string;
+  instance: string;
+  id: string;
+  capturedTitle: string;
+  artist?: string | null;
+  capturedDurationMillis?: number | null;
+  release?: string | null;
+}
+
+/** @schema PlaylistSnapshotEntry */
+export interface WirePlaylistSnapshotEntry {
+  occurrenceId: string;
+  ordinal: number;
+  available: boolean;
+  track: WirePlaylistSnapshotTrack;
+}
+
+/** @schema PlaylistSnapshotSource */
+export interface WirePlaylistSnapshotSource {
+  namespace: string;
+  instance: string;
+  id: string;
+  revision?: number | null;
+}
+
+/** @schema PlaylistSnapshot */
+export interface WirePlaylistSnapshot {
+  schema: "melodee-playlist-snapshot/1";
+  kind: "static";
+  source: WirePlaylistSnapshotSource;
+  evaluationId: string;
+  evaluatedAtMillis: number;
+  exportedAtMillis: number;
+  selectionMode: "explicit" | "automatic";
+  resultPolicy: WireDynamicPlaylistResultPolicy;
+  entries: WirePlaylistSnapshotEntry[];
+}
+
+/** @schema CommunitySharing */
+export interface WireCommunitySharing {
+  shareRatingsWithCommunity: boolean;
+  revision: number;
+  updatedAtMillis: number;
+}
+
+/** @schema CommunitySharingUpdate */
+export interface WireCommunitySharingUpdate {
+  shareRatingsWithCommunity: boolean;
+  revision: number;
+}
+
 /** @schema PlaylistUpdate */
 export interface WirePlaylistUpdate {
   revision: number;

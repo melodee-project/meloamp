@@ -3,7 +3,7 @@ import { Route, Routes } from 'react-router-dom';
 import { fireEvent, render, screen, waitFor, within } from '../test/testUtils';
 import { cleanupApiMock, getMockApi, setupApiMock } from '../test/apiMock';
 import { relayJson, relayNoContent, setupRelayFetchMock } from '../test/relayFetchMock';
-import { mockPlaylist, mockTrack, mockTrackDetail, MOCK_LISTENING_STATS } from '../test/melodeeFixtures';
+import { mockDynamicPlaylistDefinition, mockPlaylist, mockTrack, mockTrackDetail, MOCK_LISTENING_STATS } from '../test/melodeeFixtures';
 import { DEFAULT_SETTINGS } from '../types/settings';
 import { readUserSettings, updateUserSettings } from '../settings';
 import { useEqualizer } from '../hooks/useEqualizer';
@@ -137,25 +137,15 @@ it('uses timestamp ranges and native statistics units for analytics', async () =
   expect(screen.getByText('7 plays')).toBeInTheDocument();
 });
 
-it('finds smart playlists beyond the first inventory page and creates native dynamic playlists', async () => {
+it('lists and creates bounded smart playlist definitions with an idempotency key', async () => {
   const relay = setupRelayFetchMock({
-    'GET /playlists': (_init, path) =>
-      relayJson(
-        200,
-        path?.includes('cursor=')
-          ? {
-              items: [
-                mockPlaylist({
-                  id: 'dynamic-1',
-                  title: 'Smart mix',
-                  kind: 'dynamic',
-                  mqlQuery: 'preference.favorite',
-                }),
-              ],
-            }
-          : { items: [], nextCursor: 'next-page' },
-      ),
-    'POST /playlists': () => relayJson(201, mockPlaylist({ kind: 'dynamic' })),
+    'GET /playlists/definitions': () =>
+      relayJson(200, {
+        items: [mockDynamicPlaylistDefinition({ id: 'definition-1', title: 'Smart mix' })],
+        nextCursor: null,
+      }),
+    'POST /playlists/definitions': () =>
+      relayJson(201, { playlistId: 'definition-2', revision: 1, replayed: false }),
   });
   render(<SmartPlaylistsPage />);
   expect(await screen.findByText('Smart mix')).toBeInTheDocument();
@@ -165,12 +155,16 @@ it('finds smart playlists beyond the first inventory page and creates native dyn
   fireEvent.change(within(dialog).getByLabelText('Query'), { target: { value: 'preference.rating >= 4' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-  expect(relay.requests.find((request) => request.method === 'POST')?.body).toEqual({
+  const post = relay.requests.find((request) => request.method === 'POST');
+  expect(post?.path).toContain('/playlists/definitions');
+  expect(post?.body).toEqual({
     title: 'My query',
-    kind: 'dynamic',
-    visibility: 'private',
     mqlQuery: 'preference.rating >= 4',
+    resultPolicy: { order: 'title_asc', maxTracks: 100 },
+    visibility: 'private',
+    isActive: true,
   });
+  expect(post?.headers['Idempotency-Key']).toBeTruthy();
 });
 
 it('removes duplicate tracks by entry identity and carries the returned revision into reordering', async () => {

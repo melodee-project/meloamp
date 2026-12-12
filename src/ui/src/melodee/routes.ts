@@ -104,6 +104,20 @@ export const MELODEE_ROUTES = {
   playlistExport: (playlistId: string) => `/playlists/${id(playlistId)}/export`,
   playlistImport: () => '/playlists/import',
 
+  // Dynamic playlist definitions, previews and bounded evaluations (1.2.0+).
+  /** Personal dynamic definitions; POST here requires an `Idempotency-Key`. */
+  playlistDefinitions: () => '/playlists/definitions',
+  playlistDefinition: (playlistId: string) => `/playlists/${id(playlistId)}/definition`,
+  playlistActive: (playlistId: string) => `/playlists/${id(playlistId)}/active`,
+  /** Evaluate an unsaved draft without saving it. */
+  playlistPreview: () => '/playlists/preview',
+  playlistEvaluations: (playlistId: string) => `/playlists/${id(playlistId)}/evaluations`,
+  playlistEvaluation: (evaluationId: string) => `/playlist-evaluations/${id(evaluationId)}`,
+  playlistEvaluationSnapshot: (evaluationId: string) =>
+    `/playlist-evaluations/${id(evaluationId)}/snapshot`,
+  /** Consent for `community.has_rating` MQL queries. */
+  communitySharing: () => '/listener/community-sharing',
+
   // Melodee Query Language, the server-side engine behind dynamic playlists.
   mqlFields: () => '/mql/fields',
   mqlValidate: () => '/mql/validate',

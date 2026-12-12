@@ -75,6 +75,36 @@ export interface WireDynamicPlaylistCapabilities {
 export const SUPPORTED_API_VERSION = 'v1';
 
 /**
+ * Conservative bounds when a server omits the `dynamicPlaylists` block.
+ *
+ * The block is optional in the contract. A server that predates definitions
+ * still accepts the legacy playlist routes, so the management screen uses these
+ * limits only to keep a draft valid; every real write is still server-validated.
+ */
+export const DEFAULT_DYNAMIC_PLAYLIST_CAPABILITIES: WireDynamicPlaylistCapabilities = {
+  definitionSchemaVersion: 'melodee-dynamic-playlist/1',
+  snapshotSchemaVersion: 'melodee-playlist-snapshot/1',
+  supportedOrders: [
+    'title_asc',
+    'title_desc',
+    'random',
+    'play_count_desc',
+    'last_played_desc',
+    'rating_desc',
+  ],
+  maxTracks: 250,
+  maxPageSize: 100,
+  evaluationTtlSeconds: 3600,
+};
+
+/** The dynamic-playlist limits a capabilities document advertises, or defaults. */
+export function dynamicPlaylistCapabilitiesOf(
+  capabilities: WireCapabilities | undefined | null,
+): WireDynamicPlaylistCapabilities {
+  return capabilities?.dynamicPlaylists ?? DEFAULT_DYNAMIC_PLAYLIST_CAPABILITIES;
+}
+
+/**
  * `GET /api/v1/auth/capabilities` — the one public Melodee document.
  *
  * The contract's `AuthCapabilities` schema (openapi 1.3.0). MeloAmp only needs
