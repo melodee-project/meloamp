@@ -198,6 +198,16 @@ const SongCardComponent = function SongCard({ song, maxWidth = 345, displaySongN
             .filter(Boolean)
             .join(' | ') || '—'}
         </Typography>
+        {song.userRating > 0 && (
+          <Typography
+            variant="caption"
+            color="warning.main"
+            sx={{ display: 'block', letterSpacing: 1 }}
+            aria-label={t('songCard.ratingValue', { rating: song.userRating })}
+          >
+            {'★'.repeat(Math.min(5, Math.round(song.userRating)))}
+          </Typography>
+        )}
         <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
           <Tooltip title={t('songCard.playNext')}>
             <IconButton aria-label={t('songCard.playNext')} size="small" onClick={handlePlayNext}><SkipNext /></IconButton>

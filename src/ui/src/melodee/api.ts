@@ -51,6 +51,7 @@ import type {
   WireRatingUpdate,
   WireRatedArtistPage,
   WireRatedReleasePage,
+  WireRatedTrackPage,
   WireRecentPage,
   WireReleaseDetail,
   WireReleaseFavorite,
@@ -172,6 +173,12 @@ export const melodeeApi = {
     params: PageParams & { minRating?: number; maxRating?: number } = {},
     signal?: AbortSignal,
   ) => melodeeGet<WireRatedReleasePage>(R.ratedReleases() + qs(params), signal),
+
+  /** Track ratings, optionally bounded by a star rating. */
+  ratedTracks: (
+    params: PageParams & { minRating?: number; maxRating?: number } = {},
+    signal?: AbortSignal,
+  ) => melodeeGet<WireRatedTrackPage>(R.ratedTracks() + qs(params), signal),
   favoriteState: (trackId: string, signal?: AbortSignal) => melodeeGet<WireFavorite>(R.favoriteState(trackId), signal),
   addFavorite: (trackId: string) => melodeePut<WireFavorite>(R.favorite(trackId)),
   removeFavorite: (trackId: string) => melodeeDelete<WireFavorite>(R.favorite(trackId)),

@@ -236,6 +236,7 @@ const OPERATIONS: { route: string; path: string; methods: string[] }[] = [
   { route: 'favoriteArtists', path: MELODEE_ROUTES.favoriteArtists(), methods: ['get'] },
   { route: 'ratedArtists', path: MELODEE_ROUTES.ratedArtists(), methods: ['get'] },
   { route: 'ratedReleases', path: MELODEE_ROUTES.ratedReleases(), methods: ['get'] },
+  { route: 'ratedTracks', path: MELODEE_ROUTES.ratedTracks(), methods: ['get'] },
   { route: 'favorite', path: MELODEE_ROUTES.favorite('x'), methods: ['put', 'delete'] },
   { route: 'listenerState', path: MELODEE_ROUTES.listenerState('x'), methods: ['get'] },
   { route: 'rating', path: MELODEE_ROUTES.rating('x'), methods: ['put', 'delete'] },

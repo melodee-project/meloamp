@@ -61,6 +61,7 @@ export const MELODEE_ROUTES = {
   favoriteArtists: () => '/favorites/artists',
   ratedArtists: () => '/ratings/artists',
   ratedReleases: () => '/ratings/releases',
+  ratedTracks: () => '/ratings/tracks',
   favorite: (trackId: string) => `/tracks/${id(trackId)}/favorite`,
   favoriteState: (trackId: string) => `/tracks/${id(trackId)}/favorite`,
 

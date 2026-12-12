@@ -17,7 +17,7 @@ import type { Song } from '../apiModels';
 import { melodeeApi } from './api';
 import { songFromCatalog } from './catalogView';
 import { primaryMembership } from './view';
-import type { WireTrack, WireTrackDetail } from './wire';
+import type { WireRatedTrack, WireTrack, WireTrackDetail } from './wire';
 
 /** Enough to hold several pages of My Library without unbounded growth. */
 const CACHE_LIMIT = 500;
@@ -94,6 +94,28 @@ export function songWithTrackDetail(track: WireTrack, detail: WireTrackDetail): 
 /** Convert a Track detail into the card model, including listener state. */
 export function songFromTrackDetail(detail: WireTrackDetail): Song {
   return songWithTrackDetail(detail, detail);
+}
+
+/**
+ * Convert rated Track rows, preserving each rating on the card model.
+ *
+ * `/ratings/tracks` publishes only `{id, title, rating, ratedAtMillis}`, so the
+ * Artist/Release context still comes from the same bounded detail lookup as
+ * every other bare Track list; the rating is overlaid afterwards.
+ */
+export async function songsFromRatedTracks(
+  rated: readonly WireRatedTrack[],
+  signal: AbortSignal,
+): Promise<Song[]> {
+  const ratings = new Map(rated.map((entry) => [entry.id, entry.rating]));
+  const songs = await songsFromTracks(
+    rated.map((entry) => ({ id: entry.id, title: entry.title, favorite: false })),
+    signal,
+  );
+  return songs.map((song) => ({
+    ...song,
+    userRating: ratings.get(song.id) ?? song.userRating,
+  }));
 }
 
 /**

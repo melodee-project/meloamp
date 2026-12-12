@@ -118,6 +118,20 @@ export interface WireRatedReleasePage {
   nextCursor?: string;
 }
 
+/** @schema RatedTrack */
+export interface WireRatedTrack {
+  id: string;
+  title: string;
+  rating: number;
+  ratedAtMillis: number;
+}
+
+/** @schema PageRatedTrack */
+export interface WireRatedTrackPage {
+  items: WireRatedTrack[];
+  nextCursor?: string;
+}
+
 /** @schema ReleaseDetail */
 export interface WireReleaseDetail {
   classification: string;

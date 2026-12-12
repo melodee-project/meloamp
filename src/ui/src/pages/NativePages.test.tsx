@@ -3,7 +3,7 @@ import { Route, Routes } from 'react-router-dom';
 import { fireEvent, render, screen, waitFor, within } from '../test/testUtils';
 import { cleanupApiMock, getMockApi, setupApiMock } from '../test/apiMock';
 import { relayJson, relayNoContent, setupRelayFetchMock } from '../test/relayFetchMock';
-import { mockPlaylist, mockTrack, MOCK_LISTENING_STATS } from '../test/melodeeFixtures';
+import { mockPlaylist, mockTrack, mockTrackDetail, MOCK_LISTENING_STATS } from '../test/melodeeFixtures';
 import { DEFAULT_SETTINGS } from '../types/settings';
 import { readUserSettings, updateUserSettings } from '../settings';
 import { useEqualizer } from '../hooks/useEqualizer';
@@ -39,11 +39,7 @@ afterEach(() => {
 
 // No screen may fall through to the compatibility axios transport, even if a
 // route happens to have the same name as a native endpoint.
-it.each([
-  ['Disliked', 'preference.disliked'],
-  ['Top Rated', 'preference.rating >= 4'],
-  ['Rated', 'preference.rating is not null'],
-])('loads the %s library filter through account-scoped MQL', async (label, query) => {
+it('loads the Disliked library filter through account-scoped MQL', async () => {
   const relay = setupRelayFetchMock({
     'GET /favorites': () => relayJson(200, { items: [] }),
     'POST /mql/execute': () =>
@@ -51,9 +47,34 @@ it.each([
   });
   render(<FavoritesPage />);
   await screen.findByText(/no liked tracks/i);
+  fireEvent.click(screen.getByRole('tab', { name: 'Disliked' }));
+  expect(await screen.findByText('Filtered track')).toBeInTheDocument();
+  expect(relay.requests.find((request) => request.method === 'POST')?.body).toEqual({
+    query: 'preference.disliked',
+    limit: 20,
+  });
+});
+
+it.each([
+  ['Top Rated', '4'],
+  ['Rated', null],
+])('loads the %s library filter through native Track ratings', async (label, minRating) => {
+  const relay = setupRelayFetchMock({
+    'GET /favorites': () => relayJson(200, { items: [] }),
+    'GET /ratings/tracks': () =>
+      relayJson(200, {
+        items: [{ id: 'filtered-track', title: 'Filtered track', rating: 4, ratedAtMillis: 1 }],
+      }),
+    'GET /tracks/filtered-track': () =>
+      relayJson(200, mockTrackDetail({ id: 'filtered-track', title: 'Filtered track' })),
+  });
+  render(<FavoritesPage />);
+  await screen.findByText(/no liked tracks/i);
   fireEvent.click(screen.getByRole('tab', { name: label }));
   expect(await screen.findByText('Filtered track')).toBeInTheDocument();
-  expect(relay.requests.find((request) => request.method === 'POST')?.body).toEqual({ query, limit: 20 });
+  const path = relay.requests.find((request) => request.path.includes('/ratings/tracks'))!.path;
+  expect(new URL(path, 'http://localhost').searchParams.get('minRating')).toBe(minRating);
+  expect(relay.requests.some((request) => request.method === 'POST')).toBe(false);
 });
 
 

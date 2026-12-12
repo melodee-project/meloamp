@@ -245,7 +245,8 @@
     "unhate": "Unhate",
     "addLast": "Add as Last in Queue",
     "addToPlaylist": "Add to Playlist",
-    "playNow": "Play Now"
+    "playNow": "Play Now",
+    "ratingValue": "Rated {{rating}} out of 5 stars"
   },
   "albumCard": {
     "songs": "{{count}} tracks",

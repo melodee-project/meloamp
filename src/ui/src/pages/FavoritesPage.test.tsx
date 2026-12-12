@@ -74,9 +74,10 @@ describe('FavoritesPage Tracks -> Liked', () => {
 
   it('shows the resolved Artist and Release for a rated song', async () => {
     setupRelayFetchMock({
-      'GET /favorites': () => relayJson(200, { items: [], nextCursor: null }),
-      'POST /mql/execute': () =>
-        relayJson(200, { version: 'mql/1', items: [mockTrack({ id: 'rated-track-1', title: 'Rated Track' })] }),
+      'GET /ratings/tracks': () =>
+        relayJson(200, {
+          items: [{ id: 'rated-track-1', title: 'Rated Track', rating: 4, ratedAtMillis: 1 }],
+        }),
       'GET /tracks/rated-track-1': () =>
         relayJson(
           200,
@@ -106,6 +107,38 @@ describe('FavoritesPage Tracks -> Liked', () => {
     expect(await screen.findByText('Rated Track')).toBeInTheDocument();
     expect(await screen.findByText('Rated Artist')).toBeInTheDocument();
     expect(await screen.findByText('Rated Album')).toBeInTheDocument();
+    // The dedicated ratings list preserves the row's rating.
+    expect(screen.getByLabelText('Rated 4 out of 5 stars')).toBeInTheDocument();
+  });
+
+  it('loads Top Rated Tracks from /ratings/tracks with minRating=4 and pages the cursor', async () => {
+    let page = 0;
+    const relay = setupRelayFetchMock({
+      'GET /ratings/tracks': () => relayJson(200, ++page === 1
+        ? {
+          items: [{ id: 'top-track-1', title: 'Top Rated Track', rating: 5, ratedAtMillis: 1 }],
+          nextCursor: 'after-top',
+        }
+        : {
+          items: [{ id: 'top-track-2', title: 'More Top Rated', rating: 4, ratedAtMillis: 2 }],
+        }),
+      'GET /tracks/top-track-1': () =>
+        relayJson(200, mockTrackDetail({ id: 'top-track-1', title: 'Top Rated Track' })),
+      'GET /tracks/top-track-2': () =>
+        relayJson(200, mockTrackDetail({ id: 'top-track-2', title: 'More Top Rated' })),
+    });
+    render(<FavoritesPage />, { initialEntries: ['/favorites?type=songs&filter=topRated'] });
+
+    expect(await screen.findByText('Top Rated Track')).toBeInTheDocument();
+    expect(screen.getByLabelText('Rated 5 out of 5 stars')).toBeInTheDocument();
+    const ratedPaths = () => relay.requests.map((request) => request.path).filter((path) => path.includes('/ratings/tracks'));
+    expect(new URL(ratedPaths()[0]!, 'http://localhost').searchParams.get('minRating')).toBe('4');
+
+    fireEvent.click(screen.getByRole('button', { name: /load more/i }));
+    expect(await screen.findByText('More Top Rated')).toBeInTheDocument();
+    expect(screen.getByText('Top Rated Track')).toBeInTheDocument();
+    expect(new URL(ratedPaths()[1]!, 'http://localhost').searchParams.get('cursor')).toBe('after-top');
+    expect(screen.queryByRole('button', { name: /load more/i })).not.toBeInTheDocument();
   });
 
   it('shows the empty state for an empty favorites list', async () => {
@@ -334,7 +367,6 @@ it('resolves liked Releases from the portable listener state', async () => {
         id: 'release-0',
         title: 'Liked Album',
         mainArtist: { id: 'artist-1', name: 'Liked Artist' },
-        favorite: false,
         listenerState: { favorite: true, rating: null, disliked: false, pinned: false },
       }),
   });

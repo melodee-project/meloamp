@@ -17,17 +17,14 @@ import { useApiEffect } from '../hooks/useApiEffect';
 import { melodeeApi } from '../melodee/api';
 import { albumFromRatedRelease, artistFromCatalog, artistFromRatedArtist } from '../melodee/catalogView';
 import { albumsFromReleaseIds, artistsFromArtistIds } from '../melodee/libraryDetails';
-import { songsFromTracks } from '../melodee/trackDetails';
+import { songsFromRatedTracks, songsFromTracks } from '../melodee/trackDetails';
 import { getErrorMessage } from '../utils/errors';
 import type { WireListeningStats, WireUserStateDocument } from '../melodee/wire';
 
 const FILTERS = ['liked', 'disliked', 'topRated', 'rated'] as const;
 type Filter = (typeof FILTERS)[number];
-const QUERIES: Record<Exclude<Filter, 'liked'>, string> = {
-  disliked: 'preference.disliked',
-  topRated: 'preference.rating >= 4',
-  rated: 'preference.rating is not null',
-};
+/** Melodee publishes no dedicated Track-dislikes list, so that tab still uses MQL. */
+const DISLIKED_QUERY = 'preference.disliked';
 const EMPTY_KEYS: Record<Filter, string> = {
   liked: 'favorites.noLiked',
   disliked: 'favorites.noDisliked',
@@ -315,13 +312,26 @@ export default function FavoritesPage() {
           pageSize={20}
           emptyMessage={t(EMPTY_KEYS[filter], { entity: t('favorites.entity.songs') })}
           load={async (paging, signal) => {
-            const page =
-              filter === 'liked'
-                ? await melodeeApi.favorites(paging, signal)
-                : await melodeeApi.mqlExecute(QUERIES[filter], paging, signal);
-            const items = await songsFromTracks(page.items, signal);
+            if (filter === 'liked') {
+              const page = await melodeeApi.favorites(paging, signal);
+              return { items: await songsFromTracks(page.items, signal), nextCursor: page.nextCursor ?? null };
+            }
+            if (filter === 'disliked') {
+              const page = await melodeeApi.mqlExecute(DISLIKED_QUERY, paging, signal);
+              const items = await songsFromTracks(page.items, signal);
+              return {
+                items: items.map((song) => ({ ...song, userRating: -1 })),
+                nextCursor: page.nextCursor ?? null,
+              };
+            }
+            // Rated and Top Rated use the dedicated, index-backed rating list;
+            // the row's rating is preserved while trackDetails enriches context.
+            const page = await melodeeApi.ratedTracks(
+              { ...paging, minRating: filter === 'topRated' ? TOP_RATED_MIN : undefined },
+              signal,
+            );
             return {
-              items: items.map((song) => (filter === 'disliked' ? { ...song, userRating: -1 } : song)),
+              items: await songsFromRatedTracks(page.items, signal),
               nextCursor: page.nextCursor ?? null,
             };
           }}
