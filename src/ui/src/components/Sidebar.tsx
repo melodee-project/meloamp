@@ -38,8 +38,6 @@ import {
   Equalizer as EqualizerIcon,
   Palette as ThemeIcon,
   ChevronLeft as ChevronLeftIcon,
-  Public as PublicShareIcon,
-  Rule as PlaybackIcon,
   AdminPanelSettings as AdminIcon,
   AccountCircle as ProfileIcon,
 } from '@mui/icons-material';
@@ -132,7 +130,6 @@ export default function Sidebar({ user, isOpen, onToggle, avatarRevision = 0 }: 
         { label: t('nav.recommendations', 'Recommendations'), path: '/recommendations', icon: <RecommendationsIcon /> },
         { label: t('nav.charts', 'Charts'), path: '/charts', icon: <ChartsIcon /> },
         { label: t('nav.advancedSearch', 'Advanced Search'), path: '/search-advanced', icon: <SearchIcon /> },
-        { label: t('nav.artistLookup', 'Artist Lookup'), path: '/artist-lookup', icon: <SearchIcon /> },
       ],
     },
     {
@@ -140,14 +137,6 @@ export default function Sidebar({ user, isOpen, onToggle, avatarRevision = 0 }: 
       label: t('sidebar.insights', 'Insights'),
       items: [
         { label: t('nav.analytics', 'Analytics'), path: '/analytics', icon: <AnalyticsIcon /> },
-      ],
-    },
-    {
-      id: 'operations',
-      label: t('sidebar.operations', 'Operations'),
-      items: [
-        { label: t('nav.playbackTools', 'Playback Tools'), path: '/playback-tools', icon: <PlaybackIcon /> },
-        { label: t('nav.requests', 'Requests'), path: '/requests', icon: <PublicShareIcon /> },
       ],
     },
     {
@@ -161,14 +150,6 @@ export default function Sidebar({ user, isOpen, onToggle, avatarRevision = 0 }: 
       ],
     },
   ];
-
-  const adminSection: NavSection | null = user?.isAdmin ? {
-    id: 'admin',
-    label: t('sidebar.admin', 'Admin'),
-    items: [
-      { label: t('nav.adminUsers', 'Admin Users'), path: '/admin/users', icon: <AdminIcon /> },
-    ],
-  } : null;
 
   const renderNavItem = (item: NavItem) => {
     const isActive = item.path === '/' ? location.pathname === '/' : (
@@ -272,7 +253,6 @@ export default function Sidebar({ user, isOpen, onToggle, avatarRevision = 0 }: 
 
       <List sx={{ flex: 1, overflowY: 'auto', py: 1 }}>
         {navSections.map(renderSection)}
-        {adminSection && renderSection(adminSection)}
       </List>
 
       <Divider />

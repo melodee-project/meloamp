@@ -3,7 +3,7 @@ import { Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import FavoritesPage from './FavoritesPage';
-import { cleanupApiMock, getMockApi, setupApiMock } from '../test/apiMock';
+import { cleanupApiMock, setupApiMock } from '../test/apiMock';
 import { MOCK_ARTIST_DETAIL, MOCK_RELEASE_DETAIL, mockTrack, mockTrackDetail } from '../test/melodeeFixtures';
 import { relayJson, setupRelayFetchMock } from '../test/relayFetchMock';
 import { fireEvent, render, screen, waitFor } from '../test/testUtils';
@@ -17,9 +17,7 @@ const libraryRequests = (relay: { requests: { path: string }[] }) =>
 
 describe('FavoritesPage Tracks -> Liked', () => {
   beforeEach(() => {
-    const legacyApi = setupApiMock();
-    legacyApi.resetHandlers();
-    legacyApi.onGet('/user/songs/liked').reply(403);
+    setupApiMock();
     useQueueStore.getState().clearQueue();
   });
 
@@ -39,7 +37,6 @@ describe('FavoritesPage Tracks -> Liked', () => {
     expect(await screen.findByText('My Liked Track')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /unfavorite/i })).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(getMockApi().history.get).toHaveLength(0);
     expect(libraryRequests(relay)[0]).toBe('/relay/api/v1/favorites?limit=20');
 
     fireEvent.click(screen.getByRole('img', { name: 'My Liked Track' }));

@@ -6,6 +6,20 @@ Two-package monorepo with no shared workspace config:
 - `src/ui/` — React 19 + MUI 9 + Zustand app built with Vite (the entire frontend)
 - `src/electron/` — Electron main process shell that serves the React build via a local Express server on port 3001
 
+Every API and media request goes through a **same-origin loopback relay**
+(`/relay/api/v1/...`), implemented by `src/electron/melodeeRelay.js` in the
+desktop shell and the Vite dev plugin in `src/ui/vite.config.ts`. The renderer
+never contacts Melodee directly: the relay holds the server target, attaches the
+bearer, and rewrites `/relay/api/v1` to the configured server's `/api/v1`. That
+is what lets `<audio>` requests be authenticated by the relay rather than the
+page. See `src/ui/src/melodee/README.md` for the full connection-layer contract.
+
+Sign-in is the **OAuth 2.0 Device Authorization Grant** (RFC 8628):
+`src/ui/src/melodee/session.ts` runs `POST /auth/device/code` and polls
+`/auth/device/token`; `MelodeeGate.tsx` renders Server → Sign in → Ready and
+`MelodeeSetupPage.tsx` changes the server or signs out. The bearer is obtained
+only through this grant; the client never handles a primary credential.
+
 Build flow: `src/ui` builds to `src/ui/build/` (Vite) → rsynced to `src/electron/build/` → Electron serves it. There is no hot-reload bridge between the Vite dev server and Electron by default.
 
 ## Commands
@@ -13,8 +27,7 @@ Build flow: `src/ui` builds to `src/ui/build/` (Vite) → rsynced to `src/electr
 **UI dev server (fastest feedback loop, Vite):**
 ```sh
 cd src/ui && yarn install && yarn start            # http://localhost:3000
-VITE_API_URL=http://host:4000 yarn start            # point at a real API
-REACT_APP_API_URL=http://host:4000 yarn start       # legacy alias still supported
+VITE_MELODEE_SERVER_URL=https://host:4000 yarn start  # pre-fills the server the relay points at
 ```
 
 **Run Electron desktop app:**
@@ -43,11 +56,11 @@ python3 scripts/do-prechecks.py --audit  # include `yarn npm audit` (network)
 ```sh
 ./scripts/build-linux.sh                             # AppImage + deb + tar.gz → src/electron/dist/
 CLEAN=1 ./scripts/build-linux.sh                    # full clean
-SKIP_PACKAGE=1 ./scripts/build-linux.sh             # UI build only, no Electron packaging
+SKIP_PACKAGE=1 ./scripts/build-linux.sh            # UI build only, no Electron packaging
 ```
 
 ## Package Manager
-	
+
 Use **yarn** 4.x (root `package.json` uses `packageManager`) with **Node >= 22.12** (Vite 8 / Vitest 5 / Electron 45).
 Root `.yarnrc.yml` sets `enableScripts: true` because Electron's postinstall downloads its binary.
 Keep installs lockfile-based and deterministic with immutable lockfile installs.
@@ -62,9 +75,11 @@ corepack prepare yarn@4.14.1 --activate
 ## Testing
 
 - Framework: **Vitest** + React Testing Library (jsdom, Vite transform)
-- API mocking: **axios-mock-adapter** attached to the shared axios instance in `src/ui/src/api.ts`. Test helpers in `src/ui/src/test/apiMock.ts` and `src/ui/src/test/testUtils.ts`
+- Transport mocking: **`src/ui/src/test/relayFetchMock.ts`** stubs the loopback relay's `fetch`; `setupApiMock()` / `cleanupApiMock()` in `src/ui/src/test/apiMock.ts` are thin wrappers around it. There is no axios compatibility transport. Use per-route overrides (`setupRelayFetchMock({ 'GET /tracks/track-1': ... })`) to assert queries/bodies/methods.
+- Fixtures: `src/ui/src/test/melodeeFixtures.ts`. Wire fixtures are typed as the `Wire*` types, so a fixture cannot drift from the vendored contract unnoticed.
+- **Contract guard:** `src/ui/src/melodee/contract.test.ts` checks every `@schema`-annotated `Wire*` type against `contracts/openapi/v1/openapi.json` and verifies the artifact's SHA-256 and version against `contracts/openapi/v1/PROVENANCE.json`. Never hand-edit the vendored spec; re-vendor both files from Melodee on a contract bump.
 - Use `settle()`/`findBy*` so in-flight requests finish before a test ends; pending `setState` leaks into the next test otherwise
-- Coverage thresholds in `src/ui/vite.config.ts` are a ratchet (global + api/queueStore/settings/storage/registry/utils). Raise them when you add tests; never lower them to make a build pass
+- Coverage thresholds in `src/ui/vite.config.ts` are a ratchet (global + queueStore/settings/storage/registry/utils). Raise them when you add tests; never lower them to make a build pass
 - Always call `setupApiMock()` / `cleanupApiMock()` in beforeEach/afterEach when mocking API
 - `setupTests.ts` registers `@testing-library/jest-dom/vitest`, mocks matchMedia/ResizeObserver/IntersectionObserver, and clears storage between tests. Use `vi.*` (not `jest.*`), and `vi.hoisted` for mock-factory variables
 
@@ -74,9 +89,9 @@ corepack prepare yarn@4.14.1 --activate
 - Settings: `src/settings.ts` is the **only** write path for `userSettings` (`updateUserSettings` merges). Never write the key directly — four subsystems (theme/language/playback/equalizer) share it.
 - i18n: All user-visible strings must go through `react-i18next` (`t()` calls), including native Electron surfaces (`src/electron/strings.js`). Locales in `src/ui/src/locales/` (9 languages). `en.json` must contain every key used in code; other locales fall back to English and must not contain orphan keys. `scripts/check.py i18n` enforces this.
 - Theming: MUI `createTheme` in `src/ui/src/themes/`. `themes/registry.ts` is the single theme registry (ids, categories, defaults, high-contrast); do not re-declare theme maps. No hard-coded colours outside theme definitions.
-- API: unwrap envelopes with `unwrapApiResponse` / `unwrapApiPage`; use `useApiEffect` for cancellable data effects and `usePaginatedList` for list pages.
+- API: every screen calls **`src/ui/src/melodee/api.ts`** with paths from `routes.ts` and wire types from `wire.ts`. Use `useApiEffect` for cancellable detail effects and `useMelodeeCursorList` for paged lists. Screens must not import `axios`, raw `fetch`, or a compatibility transport — `contract.test.ts` enforces this. Add a `@schema`-annotated `Wire*` interface and a route entry for every new endpoint, then register it in `contract.test.ts`.
 - Dependency updates: bump direct deps to latest; pin newly patched transitives via `resolutions` in the owning package. Never add a resolution that downgrades a package.
-- Stream URLs: queue entries store raw URLs; the JWT is injected at playback time via `utils/streamUrl.ts`. Never persist credentials.
+- Stream URLs: queue entries store relay URLs (`/relay/api/v1/tracks/{id}/stream`) or raw server URLs; the relay injects the bearer at request time. Never persist a credential or put one in a URL. `src/ui/src/utils/streamUrl.ts` keeps imported/exported playlists and public-share playback credential-free.
 - IPC channels: Electron↔renderer communication uses `meloamp-` prefixed channels. Add new inbound channels to `INBOUND_CHANNELS` in `preload.js`; `scripts/check.py repo` verifies main/preload stay in sync.
 - Main-process helpers: keep pure logic in `src/electron/helpers.js` and translations in `strings.js` so they can be unit-tested with `node --test` (no display server).
 
@@ -87,7 +102,7 @@ corepack prepare yarn@4.14.1 --activate
 - Auto-updater only runs in packaged builds (`app.isPackaged`).
 - Express 5 is used in `main.js`; route wildcards use `{*splat}` syntax, not `*`.
 - The static server binds `127.0.0.1` but the window loads `http://localhost:<port>` (Melodee CORS allows `localhost:3000/3001/8080`; keep `SHELL_PORT_CANDIDATES` in `helpers.js` in sync). It sends a strict CSP; keep new network origins in mind if you add APIs.
-- API base URLs are normalised to `.../api/v1` via `utils/serverUrl.ts` in both `api.ts` and the login screen.
+- The relay is mounted before the SPA catch-all so `/relay/...` never falls through to `index.html`. The configured Melodee base URL lives in `src/ui/src/melodee/server.ts` (`melodee.serverUrl` in storage) and is edited through `MelodeeGate.tsx` / `MelodeeSetupPage.tsx`; the relay refuses non-loopback plain-HTTP targets, metadata addresses, credentials in URLs and cross-origin requests.
 - macOS builds use hardened runtime + `resources/entitlements.mac.plist`; signing/notarization needs `CSC_*`/`APPLE_*` env vars in CI.
 - Fedora AppImage may need `--gtk-version=3` flag.
 

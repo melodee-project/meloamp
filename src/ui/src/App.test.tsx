@@ -4,7 +4,7 @@
  */
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { setupApiMock, cleanupApiMock, getMockApi } from './test/apiMock';
+import { setupApiMock, cleanupApiMock } from './test/apiMock';
 import { relayJson, setupRelayFetchMock } from './test/relayFetchMock';
 import { setupAuthenticatedUser, clearAuthentication } from './test/testUtils';
 import App from './App';
@@ -106,8 +106,10 @@ describe('App Authentication', () => {
   });
 
   test('a server url the relay rejects keeps the app on the server step', async () => {
-    const mock = getMockApi();
-    mock.onPost('/relay/configure').reply(400, { error: { code: 'invalid_server_url', message: 'nope' } });
+    setupRelayFetchMock({
+      'POST /configure': () =>
+        relayJson(400, { error: { code: 'invalid_server_url', message: 'nope' } }),
+    });
 
     render(<App />);
 

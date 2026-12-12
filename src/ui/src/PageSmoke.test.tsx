@@ -2,26 +2,22 @@
 import React from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { act, screen, waitFor } from '@testing-library/react';
-import { getMockApi, setupApiMock, cleanupApiMock } from './test/apiMock';
+import { setupApiMock, cleanupApiMock } from './test/apiMock';
 import { createMockSong, render, testI18n } from './test/testUtils';
 import { relayJson, setupRelayFetchMock } from './test/relayFetchMock';
 import { MOCK_LISTENING_STATS } from './test/melodeeFixtures';
 import { RepeatMode, useQueueStore } from './queueStore';
 import { DEFAULT_SETTINGS } from './types/settings';
-import AdminUsersPage from './pages/AdminUsersPage';
 import AnalyticsPage from './pages/AnalyticsPage';
-import ArtistLookupPage from './pages/ArtistLookupPage';
 import ChartsPage from './pages/ChartsPage';
 import FavoritesPage from './pages/FavoritesPage';
 import GenresPage from './pages/GenresPage';
 import HistoryPage from './pages/HistoryPage';
 import LocalThemeGallery from './pages/LocalThemeGallery';
-import PlaybackToolsPage from './pages/PlaybackToolsPage';
 import PlaylistManager from './pages/PlaylistManager';
 import PublicSharePage from './pages/PublicSharePage';
 import QueueView from './pages/QueueView';
 import RecommendationsPage from './pages/RecommendationsPage';
-import RequestsPage from './pages/RequestsPage';
 import SearchAdvancedPage from './pages/SearchAdvancedPage';
 import SmartPlaylistsPage from './pages/SmartPlaylistsPage';
 import ThemesPage from './pages/ThemesPage';
@@ -35,7 +31,7 @@ async function settle(): Promise<void> {
 }
 beforeEach(() => {
   localStorage.clear();
-  setupApiMock().resetHandlers();
+  setupApiMock();
   useQueueStore.setState({
     queue: [],
     current: 0,
@@ -46,18 +42,10 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
-  expect(getMockApi().history).toHaveLength(0);
   cleanupApiMock();
 });
 
 describe('page smoke tests', () => {
-  test('AdminUsersPage explains interactive account administration', () => {
-    const relay = setupRelayFetchMock();
-    render(<AdminUsersPage />);
-    expect(screen.getByText('Admin Users')).toBeInTheDocument();
-    expect(screen.getByRole('alert')).toHaveTextContent('web administration');
-    expect(relay.requests).toHaveLength(0);
-  });
   test('AnalyticsPage renders native statistics', async () => {
     setupRelayFetchMock({
       'GET /stats/listening': () =>
@@ -67,11 +55,6 @@ describe('page smoke tests', () => {
     await settle();
     expect(screen.getByText('Analytics')).toBeInTheDocument();
     expect(screen.getByText(/10 plays/)).toBeInTheDocument();
-  });
-  test('ArtistLookupPage explains external provider availability', () => {
-    render(<ArtistLookupPage />);
-    expect(screen.getByText('Artist Lookup')).toBeInTheDocument();
-    expect(screen.getByRole('alert')).toHaveTextContent('external providers');
   });
   test('ChartsPage renders an empty native chart list', async () => {
     render(<ChartsPage />);
@@ -101,13 +84,6 @@ describe('page smoke tests', () => {
     render(<LocalThemeGallery settings={{ ...DEFAULT_SETTINGS }} onChange={vi.fn()} />);
     expect(screen.getByText(testI18n.t('settings.theme'))).toBeInTheDocument();
     expect(screen.getAllByText('Classic').length).toBeGreaterThan(0);
-  });
-  test('PlaybackToolsPage explains remote playback availability', () => {
-    const relay = setupRelayFetchMock();
-    render(<PlaybackToolsPage />);
-    expect(screen.getByText('Playback Tools')).toBeInTheDocument();
-    expect(screen.getByRole('alert')).toHaveTextContent('this device');
-    expect(relay.requests).toHaveLength(0);
   });
   test('PlaylistManager renders the native playlist grid', async () => {
     render(<PlaylistManager />);
@@ -149,10 +125,6 @@ describe('page smoke tests', () => {
     render(<RecommendationsPage />);
     await settle();
     expect(screen.getByText('Recommendations')).toBeInTheDocument();
-  });
-  test('RequestsPage explains request workflow availability', () => {
-    render(<RequestsPage />);
-    expect(screen.getByRole('alert')).toHaveTextContent('not supported');
   });
   test('SearchAdvancedPage renders its native query form', () => {
     render(<SearchAdvancedPage />);

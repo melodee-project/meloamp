@@ -401,13 +401,14 @@ describe('the retired vocabulary stays retired', () => {
       .filter((path) => /from\s+['"](?:\.\.\/)+api(?:Routes)?['"]|\bfetch\s*\(|from\s+['"]axios['"]/.test(readFileSync(path, 'utf8')));
     expect(violations, 'screens must use melodee/api.ts and contract routes').toEqual([]);
     expect(existsSync(resolve(ROOT, 'src/ui/src/apiRoutes.ts'))).toBe(false);
+    expect(existsSync(resolve(ROOT, 'src/ui/src/api.ts'))).toBe(false);
+    expect(existsSync(resolve(ROOT, 'src/ui/src/hooks/usePaginatedList.ts'))).toBe(false);
   });
   const FORBIDDEN: { pattern: RegExp; why: string; files: string[] }[] = [
     {
       pattern: /\/rest\/[a-zA-Z]/,
       why: 'the legacy Subsonic-style /rest API has no Melodee equivalent',
       files: [
-        'api.ts',
         'App.tsx',
         'queueStore.ts',
         'playlistImport.ts',
@@ -417,12 +418,12 @@ describe('the retired vocabulary stays retired', () => {
     {
       pattern: /API_ROUTES/,
       why: 'the legacy route table pointed at endpoints Melodee does not publish',
-      files: ['api.ts', 'App.tsx', 'queueStore.ts', 'playlistImport.ts'],
+      files: ['App.tsx', 'queueStore.ts', 'playlistImport.ts'],
     },
     {
       pattern: /apiKey|passwordLogin|\/auth\/authenticate|\/auth\/refresh/,
       why: 'MeloAmp authenticates with the device grant only',
-      files: ['api.ts', 'queueStore.ts', 'melodee/session.ts', 'melodee/api.ts', 'melodee/http.ts'],
+      files: ['queueStore.ts', 'melodee/session.ts', 'melodee/api.ts', 'melodee/http.ts'],
     },
     {
       pattern: /\bjwt\b|withStreamAuth/,

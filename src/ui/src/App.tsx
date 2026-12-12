@@ -40,10 +40,6 @@ import LocalThemeGallery from './pages/LocalThemeGallery';
 import SharesPage from './pages/SharesPage';
 import AnalyticsPage from './pages/AnalyticsPage';
 import SearchAdvancedPage from './pages/SearchAdvancedPage';
-import RequestsPage from './pages/RequestsPage';
-import PlaybackToolsPage from './pages/PlaybackToolsPage';
-import ArtistLookupPage from './pages/ArtistLookupPage';
-import AdminUsersPage from './pages/AdminUsersPage';
 import PublicSharePage from './pages/PublicSharePage';
 import { useTranslation } from 'react-i18next';
 import CommandPalette, { useDefaultCommands } from './components/CommandPalette';
@@ -436,11 +432,6 @@ function AppContent({ settings, onSettingsChange }: AppContentProps) {
               <Route path="/analytics" element={<AnalyticsPage />} />
               <Route path="/smart-playlists" element={<SmartPlaylistsPage />} />
               <Route path="/search-advanced" element={<SearchAdvancedPage />} />
-              <Route path="/requests" element={<RequestsPage />} />
-              <Route path="/requests/:requestApiKey" element={<RequestsPage />} />
-              <Route path="/playback-tools" element={<PlaybackToolsPage />} />
-              <Route path="/artist-lookup" element={<ArtistLookupPage />} />
-              {user?.isAdmin && <Route path="/admin/users" element={<AdminUsersPage />} />}
               <Route path="/history" element={<HistoryPage />} />
               <Route path="/equalizer" element={<EqualizerPage />} />
               <Route path="/themes" element={<LocalThemeGallery settings={settings} onChange={onSettingsChange} />} />

@@ -55,20 +55,23 @@ startSignIn() ──▶ POST /auth/device/code ──▶ userCode + verification
 | `relay.ts` | Relay address + control paths |
 | `server.ts` | Configured server, capabilities probe, relay target sync |
 | `session.ts` | Device flow, credential storage, session events, sign-out |
-| `http.ts` | `fetch` transport (bearer, 1 MiB response cap, error envelopes) |
+| `http.ts` | `fetch` transport (bearer, 8 MiB response cap, error envelopes) |
 | `routes.ts` | Every `/api/v1` path, from `api/openapi/v1/openapi.json` |
 | `wire.ts` | Wire types, field-for-field from the OpenAPI components |
 | `capabilities.ts` | The capabilities document |
 | `api.ts` | Typed calls — new code calls this, not the transport |
-| `view.ts` | Wire → view mappers (`/view` endpoints) |
+| `view.ts` | Wire → card/queue mappers used by the shared components |
+| `catalogView.ts` | Wire → `Album`/`Artist`/`Song` card models |
+| `trackDetails.ts` | Bounded, cached `GET /tracks/{id}` enrichment for bare rows |
+| `libraryDetails.ts` | Bounded Release/Artist resolution for id-only lists |
+| `playlistTracks.ts` | Static playback plus bounded dynamic evaluations |
+| `contract.test.ts` | Contract guard: wire shapes, routes and query enums |
 | `index.ts` | `initMelodee()`: keep the relay's target and bearer in sync |
 
-`../api.ts` is the relay-backed axios transport the not-yet-migrated pages use;
-it attaches the device bearer and drops the session on a **401** only. A 403 is a
-valid credential without the account role or scope for that endpoint (Melodee
-answers 403 for administrator-only routes), so it is reported to the caller and
-never signs the user out — doing that turned every dashboard 403 into a fresh
-device code.
+`http.ts` attaches the device bearer and Melodee answers **401** for a refused
+credential vs **403** for a valid credential without the account role or scope.
+A 403 is reported to the caller and never signs the user out — doing that turned
+every dashboard 403 into a fresh device code.
 
 ## Gate
 
@@ -79,10 +82,10 @@ and signs out.
 
 ## Native API coverage
 
-All application screens use `melodee/api.ts`. The retired route table has been
-removed, and the contract tests reject screen imports of the compatibility
-transport, raw `fetch` calls, and axios. `../api.ts` and `usePaginatedList` remain
-as tested compatibility utilities; application screens do not use them.
+All application screens use `melodee/api.ts`. The retired route table and the
+axios compatibility transport (`../api.ts`, `usePaginatedList`) have been
+removed, and the contract tests reject screen imports of them, raw `fetch` calls,
+and axios.
 
 - Catalog, search and genres use `/artists`, `/releases`, `/tracks`, `/search`
   and `/genres`, with wire-to-card conversion in `catalogView.ts`.
@@ -91,11 +94,12 @@ as tested compatibility utilities; application screens do not use them.
 - Random play reads `/tracks/random`, which returns a bounded uniformly random
   selection of Tracks eligible for automatic playback (playable asset, excluded
   genres, disliked policy). The client does not sample; it queues the rows.
-- My Library reads `/favorites` for Track likes and `/mql/execute` for Track
-  dislikes and ratings (Top Rated asks for 4+). The Albums and Artists tabs read
-  `/ratings/releases`, `/ratings/artists` and `/favorites/artists`; the API has
-  no Release-favorites or dislike list, so those pages use the ids in
-  `/user-state/export` and resolve each one through the Release/Artist detail
+- My Library reads `/favorites` for Track likes, `/ratings/tracks` for Rated and
+  Top Rated (Top Rated asks for `minRating=4`), and `/mql/execute` only for
+  Track dislikes (Melodee publishes no dislikes list). The Albums and Artists
+  tabs read `/ratings/releases`, `/ratings/artists` and `/favorites/artists`;
+  the API has no Release-favorites or dislike list, so those pages use the ids
+  in `/user-state/export` and resolve each one through the Release/Artist detail
   endpoint with the bounded, cached helpers in `libraryDetails.ts`. Its **Play
   Statistics** and **My Statistics** cards read `/stats/listening` and the
   portable document, which is also the only source for Release-favorites,
@@ -105,22 +109,28 @@ as tested compatibility utilities; application screens do not use them.
   Advanced Search uses native MQL validation and execution, including
   continuation cursors.
 - Playlists use native details, entry IDs, revisions, order and import calls.
-  Static playlists preserve repeated Tracks; dynamic playlists follow every
-  evaluation cursor before playback or export. Smart Playlists are native
-  dynamic playlists with an MQL query.
+  Static playlists preserve repeated Tracks. A policy-backed dynamic playlist
+  starts a bounded `POST /playlists/{id}/evaluations` session and follows every
+  evaluation cursor before playback or export; a legacy null-policy definition
+  opens from its embedded result and is guided to add a `resultPolicy`. Smart
+  Playlists manage `/playlists/definitions`, preview unsaved drafts through
+  `/playlists/preview`, activate/retire through `/playlists/{id}/active`, and
+  expose the revision-guarded community-rating consent.
 - Analytics reads timestamp ranges and millisecond totals from `/stats/listening`.
   The dashboard reads `/stats/catalog` for the instance-wide card totals (active
   Artists, Releases and Tracks, the sum of preferred durations, and the count of
   qualified live plays across every account) and `/user-state/export` for the
   **Pinned** Artists and Releases section. The instance cards honor the
   `showCatalogStats` listener setting.
-- Release summaries carry their own `trackCount`, `totalDurationMs` and
-  `favorite` state, and a Track summary carries its primary-Release
-  `trackNumber`; a Release detail's Track references may also carry
-  `durationMs`. Cards and detail views use those values directly, so a list
-  never shows a made-up zero count, `#0` or `--:--`. If a server omits a
-  Track-reference duration, the Release detail resolves just that gap from the
-  Track detail.
+- Release summaries carry only `{id, title, kind, classification, originalYear,
+  revision, mainArtist}`; Track summaries carry no Release position, and a
+  Release detail's Track references are `{id, title}`. Cards therefore hide an
+  unknown count/duration (`-1`/empty) instead of showing `0 tracks`, `#0` or
+  `--:--`. A Release detail derives its count from `tracks.length`, reads
+  favorite/rating state from `listenerState`, and resolves every membership's
+  duration through the bounded (max 6), abort-aware, session-cached
+  `trackDetails.ts` helper; a failed detail simply leaves that row's duration
+  unknown.
 - Shares use native target kinds, expiry days and revocation. Share tokens are
   shown only at creation, are never persisted, and cannot be reconstructed from
   inventory rows. The copied link is the server's headless public-share API
@@ -132,13 +142,17 @@ as tested compatibility utilities; application screens do not use them.
 
 Artist, release and track details expose the authenticated caller's favorite,
 rating, dislike and pin facts in their nested `listenerState`, and each detail
-page mutates them through the matching native routes. The current client does
-not yet offer album/artist library filters for those facts, a music-request
-workflow, external artist-lookup search, a remote playback-backend API, server
-theme packs or an equalizer-preset API. Those screens explain the client
-limitation or use existing local functionality. Account administration and
-playlist artwork are managed in the Melodee web administration interface;
-device sign-ins do not bypass interactive authorization requirements.
+page mutates them through the matching native routes. Artist pages display
+verified Artist Relationships from `GET /artists/{id}/relationships` (members,
+founders, side projects, collaborators and successors), with retired related
+artists marked and non-navigable. My Library implements the liked, disliked, top
+rated and rated filters for Tracks, Releases and Artists. Settings exposes the
+portable listener-state export/import and unresolved-reference workflows. The
+client still does not offer a music-request workflow, external artist-lookup
+search, a remote playback-backend API, server theme packs or an equalizer-preset
+API. Account administration and playlist artwork are managed in the Melodee web
+administration interface; device sign-ins do not bypass interactive
+authorization requirements.
 
 ## Artwork caching
 

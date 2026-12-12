@@ -1,7 +1,7 @@
 import React from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { fireEvent, render, screen, waitFor, within } from '../test/testUtils';
-import { cleanupApiMock, getMockApi, setupApiMock } from '../test/apiMock';
+import { cleanupApiMock, setupApiMock } from '../test/apiMock';
 import { relayJson, relayNoContent, setupRelayFetchMock } from '../test/relayFetchMock';
 import { mockDynamicPlaylistDefinition, mockPlaylist, mockTrack, mockTrackDetail, MOCK_LISTENING_STATS } from '../test/melodeeFixtures';
 import { DEFAULT_SETTINGS } from '../types/settings';
@@ -20,19 +20,13 @@ import PublicSharePage from './PublicSharePage';
 import EqualizerPage from './EqualizerPage';
 import ThemesPage from './ThemesPage';
 import QueueView from './QueueView';
-import RequestsPage from './RequestsPage';
-import PlaybackToolsPage from './PlaybackToolsPage';
-import ArtistLookupPage from './ArtistLookupPage';
-import AdminUsersPage from './AdminUsersPage';
 import PlaylistDetailView from '../detailViews/PlaylistDetailView';
 
 beforeEach(() => {
   setupApiMock();
-  getMockApi().resetHandlers();
   useQueueStore.getState().clearQueue();
 });
 afterEach(() => {
-  expect(getMockApi().history).toHaveLength(0);
   cleanupApiMock();
   useQueueStore.getState().clearQueue();
 });
@@ -345,20 +339,6 @@ it('saves a queue as native playlist entries in one request', async () => {
     entries: [{ trackId: 'track-1' }],
   });
 });
-
-it.each([RequestsPage, PlaybackToolsPage, ArtistLookupPage, AdminUsersPage])(
-  'unsupported tools provide information without calling retired routes',
-  (Page) => {
-    const relay = setupRelayFetchMock();
-    render(<Page />);
-    expect(screen.getByRole('alert')).toBeInTheDocument();
-    expect(
-      relay.requests.filter(
-        (request) => !request.path.includes('/stats/listening') && !request.path.includes('/user-state/export'),
-      ),
-    ).toHaveLength(0);
-  },
-);
 
 it('offers themes from the local registry without server requests', async () => {
   const onChange = vi.fn();

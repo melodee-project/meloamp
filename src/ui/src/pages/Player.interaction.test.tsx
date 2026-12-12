@@ -9,7 +9,7 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Link, Route, Routes } from 'react-router-dom';
 
-import { cleanupApiMock, getMockApi, setupApiMock } from '../test/apiMock';
+import { cleanupApiMock, setupApiMock } from '../test/apiMock';
 import { relayJson, setupRelayFetchMock } from '../test/relayFetchMock';
 import { fireEvent, render, screen, waitFor, within } from '../test/testUtils';
 import { useQueueStore } from '../queueStore';
@@ -86,8 +86,6 @@ describe('Player listener actions', () => {
 
   it('shows a track hearted in the player under My Library -> Tracks -> Liked', async () => {
     let favorite = false;
-    getMockApi().resetHandlers();
-    getMockApi().onGet('/user/songs/liked').reply(403);
     const relay = setupRelayFetchMock({
       'GET /tracks/track-1/listener-state': () => relayJson(200, { favorite, rating: null, disliked: false, pinned: false }),
       'PUT /tracks/track-1/favorite': () => {
@@ -119,7 +117,6 @@ describe('Player listener actions', () => {
     expect(screen.getByRole('tab', { name: 'Liked' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(relay.requests.some((request) => request.path === '/relay/api/v1/favorites?limit=20')).toBe(true);
-    expect(getMockApi().history.get).toHaveLength(0);
   });
 
   it('rates the current track through the native API', async () => {
