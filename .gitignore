@@ -44,3 +44,4 @@ src/ui/package-lock.json
 
 # OS
 Thumbs.db
+.hamstik.toml
