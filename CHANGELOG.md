@@ -7,7 +7,60 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Smart Playlists now use Melodee's bounded dynamic definitions.** The page
+  creates personal definitions with an explicit `resultPolicy` and an
+  `Idempotency-Key`, lists scope/active/policy state, previews an unsaved MQL
+  draft through `/playlists/preview`, edits definitions, activates or retires
+  them, and exposes the revision-guarded community-rating consent. Playback uses
+  bounded `/playlists/{id}/evaluations` sessions with cursor paging,
+  re-evaluation, cancellation and frozen snapshot export. Legacy null-policy
+  playlists open from their embedded result and are guided to add a policy when
+  the server answers `409 result_policy_required`.
+- **Artist pages show verified Artist Relationships.** The artist detail view
+  reads `GET /artists/{id}/relationships` in parallel with the artist and renders
+  related artists with the server label (or a localized type), active/ended year
+  ranges, notes and a retired badge. Retired artists are inert; a `404`, an empty
+  list or an error leaves the artist header and releases intact.
+- **Settings offers portable listener-state portability.** A Data Portability
+  dialog downloads `GET /user-state/export`, accepts a portable state file,
+  shows the import preview (matched, added, conflicts, unresolved and missing
+  counts), requires explicit confirmation before applying bounded batches (or
+  queueing `apply-job` for large plans), and lists/searches/resolves unresolved
+  legacy references.
+
+### Changed
+- **The vendored OpenAPI contract is Melodee 1.7.0.** `openapi.json` is now
+  byte-for-byte the upstream artifact, with a vendored `PROVENANCE.json` and a
+  contract test that fails if the bytes, version or digest drift. Literal route
+  templates now win over parameterized ones, so `/tracks/random` resolves to the
+  real endpoint instead of `/tracks/{track_id}`.
+- **Wire models match 1.7.0 exactly.** Removed the hand-added
+  `Release.trackCount`, `Release.totalDurationMs`, `Release.favorite`,
+  `Track.trackNumber` and `TrackRef.durationMs`. A Release detail now derives
+  its count from its memberships and its favorite state from `listenerState`;
+  unknown summary totals stay hidden instead of rendering `0 tracks` or `#0`.
+- **Release details resolve durations through one bounded helper.** Missing
+  Track durations use `trackDurationsFor` (max six concurrent, abort-aware,
+  session-cached) instead of an unbounded per-release `Promise.all`; a failed
+  detail leaves only that row's duration unknown.
+- **Tracks sorting follows the 1.7.0 contract.** The control offers Title,
+  Artist, Release and Year and sends `title | artist | release | year`; `album`,
+  `duration`, `genre` and `track_number` are no longer sent.
+- **My Library Rated and Top Rated Tracks use `/ratings/tracks`.** The native
+  rating list replaces the MQL workaround, preserves each row's rating on the
+  song card, and keeps bounded Artist/Release enrichment; Disliked Tracks still
+  use MQL because Melodee publishes no dislikes list.
+- **Retired compatibility surface removed.** Deleted the unused axios transport
+  (`src/api.ts`), `usePaginatedList`, their tests, and the four info-only stub
+  pages/routes/nav entries; `test/apiMock.ts` is now a relay-only wrapper.
+  `AGENTS.md` and `melodee/README.md` document the relay, device grant and typed
+  native API instead of the retired flows.
+
 ### Fixed
+- **`GET /api/v1/tracks` no longer rejects MeloAmp sort changes with
+  `400 invalid_sort`.** The page and typed client use only the four values the
+  1.7.0 contract accepts, and a contract guard compares both enums.
 - **Search uses one debounce instead of two.** The app bar and the search page
   shared a 200 ms navigation timer and a 350 ms request timer, so a query could
   navigate, reset the page timer, and issue requests for terms the user had
