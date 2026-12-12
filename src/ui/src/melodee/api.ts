@@ -15,6 +15,7 @@ import type {
   WireArtistFavorite,
   WireArtistPage,
   WireArtistPin,
+  WireArtistRelationshipList,
   WireAutoplayPage,
   WireCapabilities,
   WireCatalogStats,
@@ -108,6 +109,10 @@ export const melodeeApi = {
 
   artist: (artistId: string, params: PageParams = {}, signal?: AbortSignal) =>
     melodeeGet<WireArtistDetail>(`${R.artist(artistId)}${qs(params)}`, signal),
+
+  /** Verified factual relationships (band members, founders, side projects, …). */
+  artistRelationships: (artistId: string, signal?: AbortSignal) =>
+    melodeeGet<WireArtistRelationshipList>(R.artistRelationships(artistId), signal),
 
   releases: (params: PageParams = {}, signal?: AbortSignal) => melodeeGet<WireReleasePage>(R.releases() + qs(params), signal),
 

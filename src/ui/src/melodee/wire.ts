@@ -83,6 +83,56 @@ export interface WireArtistDetail {
   sortName?: string | null;
 }
 
+/** @schema RelationshipEvidence */
+export interface WireRelationshipEvidence {
+  createdAtMillis: number;
+  evidenceSummary: string;
+  sourceKind: string;
+  confidence?: string;
+  recordedBy?: string;
+  sourceRef?: string;
+}
+
+/**
+ * One verified factual Artist-to-Artist relationship (ADR-0063).
+ *
+ * `relationshipType` is one of `member_of`, `founder_of`, `leader_of`,
+ * `contributor_to`, `collaborates_with`, `side_project_of`, `backing_band_of`
+ * or `successor_of`; the server also publishes a display `label`, so the client
+ * prefers that and localises the type only as a fallback.
+ */
+/** @schema ArtistRelationship */
+export interface WireArtistRelationship {
+  createdAtMillis: number;
+  direction: string;
+  ended: boolean;
+  id: string;
+  label: string;
+  relatedArtistId: string;
+  relatedArtistName: string;
+  relatedArtistRetired: boolean;
+  relationshipType: string;
+  sourceArtistId: string;
+  targetArtistId: string;
+  updatedAtMillis: number;
+  verificationStatus: string;
+  endDay?: number;
+  endMonth?: number;
+  endYear?: number;
+  evidence?: WireRelationshipEvidence[];
+  notes?: string;
+  startDay?: number;
+  startMonth?: number;
+  startYear?: number;
+  verifiedAtMillis?: number;
+  verifiedBy?: string;
+}
+
+/** @schema ArtistRelationshipList */
+export interface WireArtistRelationshipList {
+  items: WireArtistRelationship[];
+}
+
 /** @schema PageRelease */
 export interface WireReleasePage {
   items: WireRelease[];

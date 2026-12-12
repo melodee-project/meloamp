@@ -7,16 +7,21 @@
  */
 
 import React, { useMemo, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import {
   Box,
   Card,
   CardContent,
   CardMedia,
+  Chip,
   CircularProgress,
   FormControl,
   IconButton,
   InputLabel,
+  List,
+  ListItem,
+  ListItemButton,
+  ListItemText,
   MenuItem,
   Select,
   Typography,
@@ -31,15 +36,29 @@ import { getErrorMessage } from '../utils/errors';
 import { melodeeApi } from '../melodee/api';
 import { albumFromCatalog, artistFromCatalog } from '../melodee/catalogView';
 import type { Album, Artist } from '../apiModels';
-import type { WireListenerState } from '../melodee/wire';
+import type { WireArtistRelationship, WireListenerState } from '../melodee/wire';
 
 type AlbumSortField = 'title' | 'year';
 
+/** `1989–1997`, `2001–present`, or a single known year. */
+function relationshipYears(
+  relationship: WireArtistRelationship,
+  present: string,
+): string {
+  const { startYear, endYear, ended } = relationship;
+  if (startYear == null && endYear == null) return '';
+  if (startYear == null) return String(endYear);
+  if (endYear != null) return `${startYear}–${endYear}`;
+  return ended ? `${startYear}–` : `${startYear}–${present}`;
+}
+
 export default function ArtistDetailView() {
   const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
   const { t } = useTranslation();
   const [artist, setArtist] = useState<Artist | null>(null);
   const [albums, setAlbums] = useState<Album[]>([]);
+  const [relationships, setRelationships] = useState<WireArtistRelationship[]>([]);
   const [listenerState, setListenerState] = useState<WireListenerState | undefined>(undefined);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -51,12 +70,21 @@ export default function ArtistDetailView() {
       if (!id) return;
       setLoading(true);
       setError(null);
+      setRelationships([]);
+      // A relationship read is additive: older servers predate the route, and
+      // an empty or failed list must never blank the Artist page.
+      const relationshipsRequest = melodeeApi
+        .artistRelationships(id, signal)
+        .catch(() => null);
       try {
         const detail = await melodeeApi.artist(id, { limit: 100 }, signal);
         if (signal.aborted) return;
         setArtist(artistFromCatalog(detail));
         setAlbums(detail.releases.items.map((release) => albumFromCatalog(release)));
         setListenerState(detail.listenerState);
+        const related = await relationshipsRequest;
+        if (signal.aborted) return;
+        setRelationships(related?.items ?? []);
       } catch (cause) {
         if (signal.aborted) return;
         setError(getErrorMessage(cause, t('artistDetail.loadError', 'Failed to load artist.')));
@@ -115,6 +143,52 @@ export default function ArtistDetailView() {
           </CardContent>
         </Box>
       </Card>
+
+      {relationships.length > 0 && (
+        <Card sx={{ p: 2, mb: 3 }}>
+          <Typography variant="h5" gutterBottom>
+            {t('artistDetail.relatedArtists', 'Related Artists')}
+          </Typography>
+          <List dense disablePadding>
+            {relationships.map((relationship) => {
+              const label = relationship.label
+                || t(
+                  `artistDetail.relationshipTypes.${relationship.relationshipType}`,
+                  relationship.relationshipType,
+                );
+              const years = relationshipYears(relationship, t('artistDetail.present', 'present'));
+              const secondary = [label, years, relationship.notes].filter(Boolean).join(' · ');
+              const content = (
+                <>
+                  <ListItemText
+                    primary={relationship.relatedArtistName}
+                    secondary={secondary || undefined}
+                  />
+                  {relationship.relatedArtistRetired && (
+                    <Chip
+                      size="small"
+                      label={t('artistDetail.retired', 'Retired')}
+                      sx={{ ml: 1 }}
+                    />
+                  )}
+                </>
+              );
+              return relationship.relatedArtistRetired ? (
+                <ListItem key={relationship.id} disablePadding>
+                  {content}
+                </ListItem>
+              ) : (
+                <ListItemButton
+                  key={relationship.id}
+                  onClick={() => navigate(`/artists/${relationship.relatedArtistId}`)}
+                >
+                  {content}
+                </ListItemButton>
+              );
+            })}
+          </List>
+        </Card>
+      )}
 
       <Box sx={{ mt: 4 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>

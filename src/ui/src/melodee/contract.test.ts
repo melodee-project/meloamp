@@ -223,6 +223,7 @@ const OPERATIONS: { route: string; path: string; methods: string[] }[] = [
   { route: 'automationCredentialSelf', path: MELODEE_ROUTES.automationCredentialSelf(), methods: ['delete'] },
   { route: 'artists', path: MELODEE_ROUTES.artists(), methods: ['get'] },
   { route: 'artist', path: MELODEE_ROUTES.artist('x'), methods: ['get'] },
+  { route: 'artistRelationships', path: MELODEE_ROUTES.artistRelationships('x'), methods: ['get'] },
   { route: 'releases', path: MELODEE_ROUTES.releases(), methods: ['get'] },
   { route: 'release', path: MELODEE_ROUTES.release('x'), methods: ['get'] },
   { route: 'tracks', path: MELODEE_ROUTES.tracks(), methods: ['get'] },

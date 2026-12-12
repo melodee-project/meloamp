@@ -144,4 +144,108 @@ describe('ArtistDetailView', () => {
     // Favorite state lives on `ReleaseDetail.listenerState`, not the summary.
     expect(screen.queryByRole('img', { name: 'Favorite release' })).not.toBeInTheDocument();
   });
+
+  const relationship = (overrides: Record<string, unknown> = {}) => ({
+    id: 'relationship-1',
+    direction: 'outgoing',
+    relationshipType: 'member_of',
+    label: 'Member of',
+    sourceArtistId: 'artist-1',
+    targetArtistId: 'artist-2',
+    relatedArtistId: 'artist-2',
+    relatedArtistName: 'Related Artist',
+    relatedArtistRetired: false,
+    ended: true,
+    verificationStatus: 'verified',
+    startYear: 1989,
+    endYear: 1997,
+    createdAtMillis: 1,
+    updatedAtMillis: 2,
+    ...overrides,
+  });
+
+  test('renders verified relationships with label, dates and a link to the related Artist', async () => {
+    const relay = setupRelayFetchMock({
+      'GET /artists/artist-1': () => relayJson(200, MOCK_ARTIST_DETAIL),
+      'GET /artists/artist-1/relationships': () => relayJson(200, { items: [relationship()] }),
+      'GET /artists/artist-2': () =>
+        relayJson(200, { ...MOCK_ARTIST_DETAIL, id: 'artist-2', name: 'Related Artist Detail' }),
+    });
+
+    renderWithProviders(<ArtistDetailView />, { route: '/artists/artist-1' });
+
+    expect(await screen.findByText('Related Artists')).toBeInTheDocument();
+    expect(screen.getByText('Related Artist')).toBeInTheDocument();
+    expect(screen.getByText(/Member of · 1989–1997/)).toBeInTheDocument();
+    expect(relay.requests.some((request) => request.path.includes('/artists/artist-1/relationships'))).toBe(true);
+
+    fireEvent.click(screen.getByText('Related Artist'));
+    expect(await screen.findByText('Related Artist Detail')).toBeInTheDocument();
+  });
+
+  test('marks a retired related Artist and does not navigate to it', async () => {
+    const relay = setupRelayFetchMock({
+      'GET /artists/artist-1': () => relayJson(200, MOCK_ARTIST_DETAIL),
+      'GET /artists/artist-1/relationships': () =>
+        relayJson(200, { items: [relationship({ relatedArtistRetired: true })] }),
+    });
+
+    renderWithProviders(<ArtistDetailView />, { route: '/artists/artist-1' });
+
+    expect(await screen.findByText('Related Artists')).toBeInTheDocument();
+    expect(screen.getByText('Retired')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Related Artist'));
+    expect(screen.getAllByText('Artist One').length).toBeGreaterThan(0);
+    expect(relay.requests.some((request) => request.path.includes('/artists/artist-2'))).toBe(false);
+  });
+
+  test('shows an ongoing relationship as "present" and falls back to the localised type', async () => {
+    setupRelayFetchMock({
+      'GET /artists/artist-1': () => relayJson(200, MOCK_ARTIST_DETAIL),
+      'GET /artists/artist-1/relationships': () =>
+        relayJson(200, {
+          items: [
+            relationship({
+              label: '',
+              relationshipType: 'collaborates_with',
+              ended: false,
+              startYear: 2001,
+              endYear: undefined,
+              notes: 'Several albums together',
+            }),
+          ],
+        }),
+    });
+
+    renderWithProviders(<ArtistDetailView />, { route: '/artists/artist-1' });
+
+    expect(await screen.findByText(/Collaborates with · 2001–present · Several albums together/)).toBeInTheDocument();
+  });
+
+  test('hides the Related Artists section when the server returns none', async () => {
+    setupRelayFetchMock({
+      'GET /artists/artist-1': () => relayJson(200, MOCK_ARTIST_DETAIL),
+      'GET /artists/artist-1/relationships': () => relayJson(200, { items: [] }),
+    });
+
+    renderWithProviders(<ArtistDetailView />, { route: '/artists/artist-1' });
+
+    expect((await screen.findAllByText('Artist One')).length).toBeGreaterThan(0);
+    expect(screen.queryByText('Related Artists')).not.toBeInTheDocument();
+  });
+
+  test.each([404, 500])('keeps the Artist page usable when relationships answer %s', async (status) => {
+    setupRelayFetchMock({
+      'GET /artists/artist-1': () => relayJson(200, MOCK_ARTIST_DETAIL),
+      'GET /artists/artist-1/relationships': () =>
+        relayJson(status, { error: { code: 'relationships_unavailable', message: 'Unavailable' } }),
+    });
+
+    renderWithProviders(<ArtistDetailView />, { route: '/artists/artist-1' });
+
+    expect((await screen.findAllByText('Artist One')).length).toBeGreaterThan(0);
+    expect(screen.getByText('Album One')).toBeInTheDocument();
+    expect(screen.queryByText('Related Artists')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
 });

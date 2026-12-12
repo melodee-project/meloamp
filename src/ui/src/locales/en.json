@@ -402,7 +402,20 @@
     "albums": "Releases",
     "songs": "Tracks",
     "noAlbums": "No releases found",
-    "loadError": "Failed to load artist."
+    "loadError": "Failed to load artist.",
+    "relatedArtists": "Related Artists",
+    "retired": "Retired",
+    "present": "present",
+    "relationshipTypes": {
+      "member_of": "Member of",
+      "founder_of": "Founder of",
+      "leader_of": "Leader of",
+      "contributor_to": "Contributor to",
+      "collaborates_with": "Collaborates with",
+      "side_project_of": "Side project of",
+      "backing_band_of": "Backing band of",
+      "successor_of": "Successor of"
+    }
   },
   "sort": {
     "sortBy": "Sort by",

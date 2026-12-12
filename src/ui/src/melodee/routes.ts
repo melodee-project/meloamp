@@ -43,6 +43,8 @@ export const MELODEE_ROUTES = {
   charts: () => '/charts',
   chart: (slug: string) => `/charts/${id(slug)}`,
   artist: (artistId: string) => `/artists/${id(artistId)}`,
+  /** Verified factual Artist-to-Artist relationships (Melodee 1.6.0 / ADR-0063). */
+  artistRelationships: (artistId: string) => `/artists/${id(artistId)}/relationships`,
   releases: () => '/releases',
   release: (releaseId: string) => `/releases/${id(releaseId)}`,
   tracks: () => '/tracks',
