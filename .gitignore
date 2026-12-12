@@ -31,6 +31,10 @@ yarn-error.log*
 lerna-debug.log*
 .pnpm-debug.log*
 
+# Python
+__pycache__/
+*.py[cod]
+
 # Electron
 src/electron/package-lock.json
 src/ui/package-lock.json

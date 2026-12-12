@@ -106,11 +106,33 @@ corepack prepare yarn@4.14.1 --activate
 - macOS builds use hardened runtime + `resources/entitlements.mac.plist`; signing/notarization needs `CSC_*`/`APPLE_*` env vars in CI.
 - Fedora AppImage may need `--gtk-version=3` flag.
 
+## Versioning and releases
+
+MeloAmp uses [Calendar Versioning](https://calver.org/) as `YYYY.M.PATCH`, the
+Melodee ecosystem's application track (ADR-0016): the release date in
+America/Chicago, an unpadded month, and a patch sequence that starts at zero
+each month. A release candidate appends `-rc.N`. Git tags are `v<version>`
+(for example `v2026.12.0`).
+
+The root `VERSION` is the authority. `src/ui/package.json` and
+`src/electron/package.json` must carry the same value, and `CHANGELOG.md` must
+keep an `[Unreleased]` section plus a section for the current version.
+
+```sh
+python3 scripts/versioning.py --next      # print the next CalVer
+python3 scripts/versioning.py 2026.12.0   # update VERSION and both manifests
+python3 scripts/versioning.py --check     # verify consistency (also in the repo gate)
+```
+
+Release prep sets the version and moves the `[Unreleased]` entries under a new
+`## [<version>] - YYYY-MM-DD` heading in the same change. Do not tag or publish
+a release without maintainer approval.
+
 ## CI
 
 GitHub Actions workflow: `.github/workflows/build.yml`
 - Flow: static checks (prechecks --fast) → test → build-ui (Vite) → build-linux / build-windows / build-macos (parallel)
 - CI uses Node 22; `yarn install --immutable` must stay clean (lockfiles are committed)
-- Tags matching `v*` trigger a GitHub Release with all platform artifacts
+- Tags matching `v*` must equal `VERSION` and trigger a GitHub Release with all platform artifacts; `-rc.N` tags are marked prerelease
 - Uses Node 22, yarn with immutable lockfile installs
 - UI build is Vite; warnings do not fail the build, lint/typecheck gates do

@@ -28,6 +28,9 @@ ELECTRON_DIR = ROOT / "src" / "electron"
 LOCALES_DIR = UI_DIR / "src" / "locales"
 THEME_REGISTRY = UI_DIR / "src" / "themes" / "registry.ts"
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from versioning import problems as versioning_problems  # noqa: E402
+
 
 class GateFailure(RuntimeError):
     """Raised when a gate finds a problem (message already formatted)."""
@@ -96,16 +99,8 @@ def check_conflict_markers(problems: list[str]) -> None:
 
 
 def check_versions(problems: list[str]) -> None:
-    ui_version = read_json(UI_DIR / "package.json").get("version")
-    electron_version = read_json(ELECTRON_DIR / "package.json").get("version")
-    if ui_version != electron_version:
-        problems.append(
-            f"version mismatch: src/ui={ui_version!r} src/electron={electron_version!r}"
-        )
-
-    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    if ui_version and f"[{ui_version}]" not in changelog:
-        problems.append(f"CHANGELOG.md has no section for version {ui_version}")
+    """Defer to the CalVer checker: VERSION, both manifests and CHANGELOG."""
+    problems.extend(versioning_problems())
 
 
 def check_scripts_use_yarn(problems: list[str]) -> None:

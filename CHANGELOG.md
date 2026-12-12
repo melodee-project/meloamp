@@ -2,9 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project uses [Calendar Versioning](https://calver.org/) as
+`YYYY.M.PATCH` (unpadded month, with the patch sequence starting at zero each
+month). Releases before `2026.12.0` keep their Semantic Versioning numbers.
 
 ## [Unreleased]
+
+## [2026.12.0] - 2026-12-12
 
 ### Added
 - **Smart Playlists now use Melodee's bounded dynamic definitions.** The page
@@ -29,6 +34,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   legacy references.
 
 ### Changed
+- **MeloAmp now uses calendar versioning.** Releases use CalVer
+  `YYYY.M.PATCH` (unpadded month, patch sequence starting at zero each month),
+  the same application track as Melodee's Admin UI, Auth UI, CLI and Android
+  app. The root `VERSION` is the authority; both package manifests must match
+  it, `scripts/versioning.py --check` verifies agreement, and git tags are
+  `v<version>`. This release is `2026.12.0`; earlier releases keep their
+  Semantic Versioning numbers.
 - **The vendored OpenAPI contract is Melodee 1.7.0.** `openapi.json` is now
   byte-for-byte the upstream artifact, with a vendored `PROVENANCE.json` and a
   contract test that fails if the bytes, version or digest drift. Literal route

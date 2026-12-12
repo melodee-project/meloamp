@@ -89,7 +89,7 @@ The release workflow is configured to produce:
 | Windows | NSIS installer, portable, `zip` |
 | macOS | DMG, `zip` (x64 and arm64) |
 
-The workflow defines Windows and macOS package jobs on native runners; a successful `v*` tag run publishes the artifacts. The latest release may lag `main`. The documented local packaging path is Linux.
+The workflow defines Windows and macOS package jobs on native runners; a successful `v*` tag run publishes the artifacts. Release tags use Calendar Versioning as `vYYYY.M.PATCH` (for example `v2026.12.0`), and the root [`VERSION`](VERSION) file is authoritative. The latest release may lag `main`. The documented local packaging path is Linux.
 
 ### Build from source
 
@@ -221,7 +221,7 @@ Code signing and notarization use the standard Electron Builder environment vari
 
 ### CI
 
-The GitHub Actions workflow is [.github/workflows/build.yml](.github/workflows/build.yml). It runs static gates and the dependency audit, UI tests with coverage, a Vite build, and Linux/Windows/macOS package jobs. On a successful `v*` tag run, it publishes the artifacts to a GitHub Release. See the [Actions tab](https://github.com/melodee-project/meloamp/actions/workflows/build.yml) for the current run status.
+The GitHub Actions workflow is [.github/workflows/build.yml](.github/workflows/build.yml). It runs static gates and the dependency audit, UI tests with coverage, a Vite build, and Linux/Windows/macOS package jobs. On a `v*` tag that matches the root `VERSION`, it publishes the artifacts to a GitHub Release. See the [Actions tab](https://github.com/melodee-project/meloamp/actions/workflows/build.yml) for the current run status.
 
 ### Dependency and test notes
 
