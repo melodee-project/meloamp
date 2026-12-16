@@ -1,5 +1,6 @@
 import { melodeeApi } from './api';
 import { MelodeeApiError } from './http';
+import { isAbortError } from '../utils/errors';
 import { songsFromTracks } from './trackDetails';
 import type {
   WireDynamicPlaylistDefinition,
@@ -27,10 +28,6 @@ export interface PlaylistPlayback {
    * evaluated until the caller adds one (`409 result_policy_required`).
    */
   resultPolicyRequired: boolean;
-}
-
-function isAbort(error: unknown): boolean {
-  return (error as Error | undefined)?.name === 'AbortError';
 }
 
 function isResultPolicyRequired(error: unknown): boolean {
@@ -149,7 +146,7 @@ export async function readPlaylistTracks(
   try {
     definition = await melodeeApi.playlistDefinition(id, signal);
   } catch (error) {
-    if (isAbort(error)) throw error;
+    if (isAbortError(error)) throw error;
     // A legacy null-policy definition cannot be exported (409), and a server
     // predating definitions answers 404; both still publish the embedded
     // evaluation on the playlist detail.
@@ -206,7 +203,7 @@ export async function readPlaylistTracks(
       resultPolicyRequired: false,
     };
   } catch (error) {
-    if (isAbort(error)) throw error;
+    if (isAbortError(error)) throw error;
     if (!isResultPolicyRequired(error)) throw error;
     return { detail, definition, evaluation: null, songs: [], resultPolicyRequired: true };
   }

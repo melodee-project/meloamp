@@ -30,6 +30,8 @@ cd src/ui && yarn install && yarn start            # http://localhost:3000
 VITE_MELODEE_SERVER_URL=https://host:4000 yarn start  # pre-fills the server the relay points at
 ```
 
+The dev server mounts the loopback relay from `src/electron/melodeeRelay.js`, so install the Electron dependencies too (`cd src/electron && yarn install`) if you want the relay mounted in the dev loop.
+
 **Run Electron desktop app:**
 ```sh
 cd src/ui && yarn install && yarn build

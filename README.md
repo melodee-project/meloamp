@@ -139,6 +139,8 @@ yarn start
 
 Open [http://localhost:3000](http://localhost:3000). The app opens the Melodee server screen on first run; no API base URL environment variable is required.
 
+The dev server mounts the loopback relay from `src/electron/melodeeRelay.js`, so install the Electron dependencies too (`cd src/electron && yarn install`) if you want the relay mounted in the dev loop.
+
 ### Run the Electron shell
 
 The Electron shell serves a prebuilt UI from `src/electron/build` on `http://localhost:3001` (with `3000` and `8080` as fallbacks when occupied). Build the UI, sync it, then start Electron:

@@ -19,6 +19,7 @@ request. `relay.ts` is the single definition of the relay's address.
 | --- | --- |
 | `GET/POST /relay/configure` | Which Melodee base URL the relay forwards to (`GET` for diagnostics) |
 | `PUT/DELETE /relay/session` | Hand the bearer to the relay / withdraw it — this is what authenticates `<audio>`, which cannot send headers |
+| `GET /relay/session` | Whether the relay currently holds a credential (for diagnostics) |
 | `/relay/api/v1/*` | Everything else, forwarded verbatim after a path rewrite |
 
 The relay refuses non-loopback plain-HTTP targets, cloud metadata addresses,

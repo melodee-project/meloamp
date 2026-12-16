@@ -9,6 +9,29 @@ month). Releases before `2026.12.0` keep their Semantic Versioning numbers.
 
 ## [Unreleased]
 
+### Changed
+- **Abort detection and error messages follow the fetch transport.** The
+  axios-era `isCanceledError` (which recognised `ERR_CANCELED` /
+  `CanceledError`) is replaced by `isAbortError` (a DOMException named
+  `AbortError`), `getErrorStatus` is removed, and `getErrorMessage` reads the
+  message off `Error` instances such as `MelodeeApiError` instead of
+  axios-shaped `error.response.data` envelopes.
+- **The loopback relay now answers `GET /relay/session`.** The renderer's
+  `readRelaySessionState()` expects this route; previously the request fell
+  through to the Melodee server, so the relay's held credential could never
+  be observed. The relay now returns `{ ok: true, hasCredential }`, false
+  when no token is held or the token has expired.
+- **The Vite config loads the relay module lazily.** `vite build` and the test
+  runner no longer require the Electron dependency tree (express) just to
+  load the config; the dev server logs a warning and skips the relay if
+  `src/electron` dependencies are missing. The README and AGENTS.md now say
+  to install the Electron dependencies for the dev loop.
+
+### Removed
+- **The unused axios dependencies.** `axios` and `axios-mock-adapter` are
+  removed from `src/ui` (dependencies and devDependencies) along with their
+  lockfile entries.
+
 ### Fixed
 - **The release workflow builds both macOS architectures.** Passing explicit
   `--mac dmg zip` targets made electron-builder build only the runner's native

@@ -1,9 +1,8 @@
 /**
  * A `fetch` stand-in for the loopback relay.
  *
- * The device flow (`melodee/http.ts`) talks to the relay with `fetch`, while the
- * pages' transport is axios — so `axios-mock-adapter` alone leaves sign-in
- * requests hitting the real network and failing in ways that look like app bugs.
+ * The device flow (`melodee/http.ts`) and the pages' transport both talk to
+ * the relay with `fetch`; there is no axios compatibility transport to mock.
  * This stub answers the relay's API and session routes with Melodee-shaped
  * payloads so tests exercise the real code paths.
  *

@@ -397,6 +397,35 @@ test('the credential handed to the relay authenticates header-less media request
   }
 });
 
+test('GET /relay/session reports whether the relay holds a credential', async () => {
+  const relay = createMelodeeRelay({ load: () => 'https://melodee.example', save: () => {} });
+  const shell = await startShell(relay);
+  try {
+    const before = await call(shell.origin, RELAY_SESSION_PATH);
+    assert.equal(before.status, 200);
+    assert.deepEqual(before.json(), { ok: true, hasCredential: false });
+
+    const handoff = await call(shell.origin, RELAY_SESSION_PATH, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ accessToken: 'device-token' }),
+    });
+    assert.equal(handoff.status, 200);
+
+    const after = await call(shell.origin, RELAY_SESSION_PATH);
+    assert.equal(after.status, 200);
+    assert.deepEqual(after.json(), { ok: true, hasCredential: true });
+
+    const cleared = await call(shell.origin, RELAY_SESSION_PATH, { method: 'DELETE' });
+    assert.equal(cleared.status, 200);
+    const afterClear = await call(shell.origin, RELAY_SESSION_PATH);
+    assert.equal(afterClear.status, 200);
+    assert.deepEqual(afterClear.json(), { ok: true, hasCredential: false });
+  } finally {
+    await shell.close();
+  }
+});
+
 test('public share metadata and media never receive the private account credential', async () => {
   const upstream = await startUpstream((req, res) => { res.writeHead(200); res.end('{}'); });
   const shell = await startShell(createMelodeeRelay({ load: () => upstream.origin, save: () => {}, loadToken: () => 'private-token' }));

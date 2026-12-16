@@ -31,7 +31,7 @@ afterEach(() => {
   useQueueStore.getState().clearQueue();
 });
 
-// No screen may fall through to the compatibility axios transport, even if a
+// No screen may bypass the native melodee client and contract routes, even if a
 // route happens to have the same name as a native endpoint.
 it('loads the Disliked library filter through account-scoped MQL', async () => {
   const relay = setupRelayFetchMock({

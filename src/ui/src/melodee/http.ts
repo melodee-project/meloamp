@@ -13,6 +13,7 @@
  */
 
 import { RELAY_API_BASE, RELAY_SESSION_PATH, type RelayCertificateInfo } from './relay';
+import { isAbortError } from '../utils/errors';
 import { getAccessToken, getExpiresAtMillis } from './session';
 import type { WireApiError } from './wire';
 
@@ -155,7 +156,7 @@ export async function melodeeRequest<T>(path: string, options: RequestOptions = 
       signal: options.signal,
     });
   } catch (error) {
-    if ((error as Error)?.name === 'AbortError') throw error;
+    if (isAbortError(error)) throw error;
     throw new MelodeeApiError('relay_unreachable', 'Could not reach the Melodee server.', 0);
   }
 

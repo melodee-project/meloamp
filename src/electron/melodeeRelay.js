@@ -389,6 +389,14 @@ function createMelodeeRelay({ load, save, loadTrust, saveTrust, loadToken, saveT
     return sendJson(res, 200, { ok: true });
   });
 
+  // The renderer can ask the relay whether it holds a credential. The relay
+  // owns the credential once the renderer has handed it over via PUT.
+  router.get(RELAY_SESSION_PATH, (req, res) => {
+    if (!isSameOrigin(req)) return sendRelayError(res, 403, 'relay_origin', 'cross-origin request refused');
+    const held = Boolean(accessToken) && !(tokenExpiresAtMillis && tokenExpiresAtMillis <= Date.now());
+    return sendJson(res, 200, { ok: true, hasCredential: held });
+  });
+
   // Everything below /relay that is not a relay control route is forwarded.
   router.all(`${RELAY_MOUNT}/*splat`, (req, res) => {
     if (!isSameOrigin(req)) return sendRelayError(res, 403, 'relay_origin', 'cross-origin request refused');

@@ -2,9 +2,10 @@ import { createRequire } from 'node:module';
 import { defineConfig, type Plugin } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 
-const require = createRequire(import.meta.url);
 // The Electron shell owns the loopback relay; the dev server mounts the same
-// module so browser development hits the identical same-origin API path.
+// module so browser development hits the identical same-origin API path. The
+// module is loaded lazily: `vite build` and the test runner must not require
+// the Electron dependency tree (express) just to load this config.
 type MelodeeRelayModule = {
   createMelodeeRelay: (options: {
     load: () => string | null;
@@ -14,7 +15,15 @@ type MelodeeRelayModule = {
     log?: (message: string) => void;
   }) => Plugin;
 };
-const { createMelodeeRelay } = require('../electron/melodeeRelay.js') as MelodeeRelayModule;
+
+function loadMelodeeRelayModule(): MelodeeRelayModule | null {
+  try {
+    const require = createRequire(import.meta.url);
+    return require('../electron/melodeeRelay.js') as MelodeeRelayModule;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Serve `/relay/...` in `vite dev` exactly like the packaged shell does, so the
@@ -27,8 +36,15 @@ function melodeeRelay(): Plugin {
   return {
     name: 'melodee-relay',
     configureServer(server) {
+      const relayModule = loadMelodeeRelayModule();
+      if (!relayModule) {
+        server.config.logger.warn(
+          '[relay] could not load ../electron/melodeeRelay.js (install the src/electron dependencies); the loopback relay is unavailable in the dev server',
+        );
+        return;
+      }
       server.middlewares.use(
-        createMelodeeRelay({
+        relayModule.createMelodeeRelay({
           load: () => baseUrl,
           save: (next) => {
             baseUrl = next;
